@@ -26,12 +26,77 @@ INT_TO_CONDITION = {
 CONDITION_TO_INT = {v: k for k, v in INT_TO_CONDITION.items()}
 VARIANTS = ('StatTrak™', 'Souvenir')
 
-def scrape_price_overview():
+ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
+
+def scrape_price_overview(overwrite: bool = False):
     """ scrape the price overview for all items """
     client = httpx.Client(headers={'User-Agent': 'Mozilla/5.0'}, timeout=30.0)
 
-    
+    # open list of possible items:
+    list_file = __file__.replace('data_collection.py', ITEM_LIST_PATH)
+    all_items = json.loads(open(list_file).read())
 
+    # add unknown items to the Item table:
+    known = {item.market_name: item for item in Item.objects.all().only('id', 'market_name')}
+    pending = []
+    for market_name in all_items:
+        if market_name in known:
+            item = known[market_name]
+        else:
+            fields = parse_market_hash_name(market_name)
+            if fields is None:
+                print(f"Skipping unsupported item: {market_name}")
+                continue
+            item = Item.objects.create(**fields, market_hash_name=market_name)
+        pending.append(item)
+    print(f'{len(pending)} skins in list, {len(pending) - len(known)} new')
+
+    # construct list of items that need price updates:
+    if overwrite:
+        to_update = list(pending)
+    else:
+        already_fetched = set(PriceEntry.objects.values_list('item_id', flat=True))
+        to_update = [item for item in pending if item.id not in already_fetched]
+    print(f'fetching current prices for {len(to_update)} skins' + (' (overwrite)' if overwrite else ''))
+
+    for i, item in enumerate(to_update, 1):
+        data = None
+        # attempt to fetch price overview:
+        for attempt in range(5):
+            try:
+                resp = client.get(OVERVIEW_URL, params={
+                    'appid': APPID, 'market_hash_name': item.market_name,
+                    'currency': 1, 'country': 'US'})
+                if resp.status_code in (403, 429) or 'json' not in resp.headers['content-type']:
+                    raise httpx.HTTPError('rate limited')
+                data = resp.json()
+                break
+            except Exception as e:
+                wait = 120 * (2 ** attempt)
+                print(f'\n  limited/error on {item.market_name}, waiting {wait}s')
+                time.sleep(wait)
+        if data is None:
+            print(f'\n  failed to fetch {item.market_name} after 5 attempts, skipping...')
+            continue
+        if not data.get('success'):
+            print(f'\n  failed to fetch {item.market_name}, discarding...')
+            continue
+
+        # on successful response, replace existing entry with new data:
+        with transaction.atomic():
+            # atomic block rolls back the delete on an error
+            PriceEntry.objects.filter(item=item).delete()
+            try:
+                PriceEntry.objects.create(
+                    item=item,
+                    min_price=parse_money(data.get('lowest_price', '')),
+                    median_price=parse_money(data.get('median_price', '')),
+                    volume=parse_volume(data.get('volume', '')),
+                )
+            except ValueError:
+                print(f'unparseable price for {item.market_name}: {data}')
+        
+        time.sleep(3.5 + random.random())
 
 def parse_market_hash_name(full_string: str):
     """ parse the market hash name of an item into its components """
