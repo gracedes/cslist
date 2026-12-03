@@ -11,10 +11,6 @@ import httpx
 from django.db import transaction
 from .models import *
 
-# market constants:
-APPID = 730
-OVERVIEW_URL = 'https://steamcommunity.com/market/priceoverview/'
-
 # integer wear representations:
 INT_TO_CONDITION = {
     4: "Factory New",
@@ -29,10 +25,6 @@ VARIANTS = ('StatTrak™', 'Souvenir')
 ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
 
 WANTED_TYPES = ('weapon', 'knife', 'gloves')
-MAX_REQUESTS = 5
-SESSION_CAP = 6
-MAX_RESTARTS = 3
-SESSION_GAP_MIN = 45
 
 def populate_item_table(overwrite: bool = False):
     """ populate the Item table with items from the item list """
