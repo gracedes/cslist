@@ -34,27 +34,34 @@ SESSION_CAP = 6
 MAX_RESTARTS = 3
 SESSION_GAP_MIN = 45
 
+def populate_item_table():
+    """ populate the Item table with items from the item list """
+    file = __file__.replace('data_collection.py', ITEM_LIST_PATH)
+    all_items = json.loads(open(file).read())
+
+    for market_hash_name in all_items:
+        # if variant does not exist in the table:
+        if not ItemVariant.objects.filter(market_hash_name=market_hash_name).exists():
+            fields = parse_market_hash_name(market_hash_name)
+            if fields is None:
+                continue
+            ItemVariant.objects.create(market_hash_name=market_hash_name, **fields)
+
+            # create parent item if it doesn't exist yet, otherwise get existing one:
+            if not Item.objects.filter(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype']).exists():
+                item = Item.objects.create(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype'])
+            else:
+                item = Item.objects.get(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype'])
+
+            # create variant:
+            ItemVariant.objects.create(item=item, variant=fields['variant'], condition=fields['condition'], market_hash_name=market_hash_name)
+
 def scrape_price_overview(overwrite: bool = False):
     """ scrape the price overview for all items """
     client = httpx.Client(headers={'User-Agent': 'Mozilla/5.0'}, timeout=30.0)
 
-    # open list of possible items:
-    list_file = __file__.replace('data_collection.py', ITEM_LIST_PATH)
-    all_items = json.loads(open(list_file).read())
-
-    # add unknown items to the Item table:
-    known = {item.market_hash_name: item for item in Item.objects.filter(item_type__in=WANTED_TYPES).only('id', 'market_hash_name')}
-    pending = []
-    for market_hash_name in all_items:
-        if market_hash_name in known:
-            item = known[market_hash_name]
-        else:
-            fields = parse_market_hash_name(market_hash_name)
-            if fields is None:
-                #print(f"Skipping unsupported item: {market_hash_name}")
-                continue
-            item = Item.objects.create(market_hash_name=market_hash_name, collection='', **fields)
-        pending.append(item)
+    pending = list(ItemVariant.objects.all())
+    known = {item.market_hash_name for item in pending if PriceEntry.objects.filter(item=item).exists()}
     print(f'{len(pending)} skins in list, {len(pending) - len(known)} new')
 
     # construct list of items that need price updates:

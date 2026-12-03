@@ -15,15 +15,10 @@ INT_TO_CONDITION = {
 }
 
 class Item(models.Model):
-    """ represents a single skin in a single variant and condition """
+    """ represents a single item with a unique name and type """
     name = models.TextField()                         # the name of the item
     item_type = models.TextField()                    # the item type (skin, sticker, etc)
     subtype = models.TextField(blank=True)            # the item subtype (weapon, holo/foil, etc)
-    market_hash_name = models.TextField(unique=True)  # the unique market hash name of the item
-
-    variant = models.TextField(blank=True)                 # StatTrak, souvenir, slab, etc
-    condition = models.IntegerField(null=True, blank=True) # [0, 1, 2, 3, 4] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
-    collection = models.TextField(blank=True)              # the collection this item is from
 
     def __str__(self):
         """ return a string represendation of an Item """
@@ -33,6 +28,21 @@ class Item(models.Model):
         strRows.append(f'{self.item_type}')
         strRows.append(f'condition: {INT_TO_CONDITION.get(self.condition, "N/A")}' if self.condition != None else 'condition: N/A')
         strRows.append(f'collection: {self.collection}')
+        return '\n'.join(strRows)
+
+class ItemVariant(models.Model):
+    """ represents a single item in a single variant and condition """
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)    # foreignkey to the parent Item
+    variant = models.TextField(blank=True)                 # StatTrak, souvenir, slab, etc
+    condition = models.IntegerField(null=True, blank=True) # [0, 1, 2, 3, 4] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
+    market_hash_name = models.TextField(unique=True)  # the unique market hash name of the item variant
+
+    def __str__(self):
+        """ return a string represendation of an ItemVariant """
+        strRows = [f'parent item: {self.item.name}']
+        strRows.append(f'variant: {self.variant}')
+        strRows.append(f'condition: {INT_TO_CONDITION.get(self.condition, "N/A")}' if self.condition != None else 'condition: N/A')
+        strRows.append(f'market_hash_name: {self.market_hash_name}')
         return '\n'.join(strRows)
 
 class PriceEntry(models.Model):
