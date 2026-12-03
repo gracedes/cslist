@@ -31,6 +31,8 @@ ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
 WANTED_TYPES = ('weapon', 'knife', 'gloves')
 MAX_REQUESTS = 5
 SESSION_CAP = 6
+MAX_RESTARTS = 3
+SESSION_GAP_MIN = 45
 
 def scrape_price_overview(overwrite: bool = False):
     """ scrape the price overview for all items """
@@ -57,68 +59,85 @@ def scrape_price_overview(overwrite: bool = False):
 
     # construct list of items that need price updates:
     if overwrite:
-        to_update = list(pending)
+        remaining = list(pending)
     else:
         already_fetched = set(PriceEntry.objects.values_list('item_id', flat=True))
-        to_update = [item for item in pending if item.id not in already_fetched]
-    print(f'fetching current prices for {len(to_update)} skins' + (' (overwrite)' if overwrite else ''))
+        remaining = [item for item in pending if item.id not in already_fetched]
+    total = len(remaining)
+    print(f'fetching current prices for {total} skins' + (' (overwrite)' if overwrite else ''))
 
     base_sleep = 5.0
-    consecutive_429 = 0
+    done = 0
+    for restart in range(MAX_RESTARTS + 1):
+        if restart:
+            gap = random.randint(SESSION_GAP_MIN, SESSION_GAP_MIN * 2)
+            print(f'session ended; sleeping {gap} min, restart {restart}/{MAX_RESTARTS}')
+            time.sleep(gap * 60)
+            client.close()
+            client = httpx.Client(headers={'User-Agent': 'Mozilla/5.0'}, timeout=30.0)
+            base_sleep = 5.0
 
-    for i, item in enumerate(to_update, 1):
-        data = None
-        # attempt to fetch price overview:
-        for attempt in range(MAX_REQUESTS):
-            try:
-                resp = client.get(OVERVIEW_URL, params={
-                    'appid': APPID, 'market_hash_name': item.market_hash_name,
-                    'currency': 1, 'country': 'US'})
-                #print(f'response: {resp}')
-                if resp.status_code == 429:
-                    wait = parse_retry_after(resp.headers.get('Retry-After'))
-                    wait = wait or 30 * (2 ** attempt)
-                    base_sleep = min(base_sleep * 1.5, 30.0)
-                    consecutive_429 += 1
-                    print(f'  429 on {item.market_hash_name}, waiting {wait:.0f}s')
-                    time.sleep(wait)
-                elif resp.status_code == 403:
-                    print(f'  403 on {item.market_hash_name}, will retry next run')
-                    break
-                elif resp.status_code == 200 and 'json' in resp.headers.get('content-type', ''):
-                    data = resp.json()
-                    consecutive_429 = 0
-                    break
-            except httpx.HTTPError as e:
-                print(f'  network error on {item.market_hash_name}: {e}, waiting 30s')
-                time.sleep(30)
-        if consecutive_429 >= SESSION_CAP:
-            print(f'  {SESSION_CAP} consecutive 429s, stopping session at [{i}/{len(to_update)}]. Re-run to resume.')
-            break
-        if data is None:
-            print(f'  failed to fetch {item.market_hash_name}, skipping...')
-            continue
-        if not data.get('success'):
-            print(f'  failed to fetch {item.market_hash_name}, discarding...')
-            continue
+        consecutive_429 = 0
+        uncaught = []
+        while remaining:
+            item = remaining.pop(0)
+            done += 1
+            data = None
+            # attempt to fetch price overview:
+            for attempt in range(MAX_REQUESTS):
+                try:
+                    resp = client.get(OVERVIEW_URL, params={
+                        'appid': APPID, 'market_hash_name': item.market_hash_name,
+                        'currency': 1, 'country': 'US'})
+                    #print(f'response: {resp}')
+                    if resp.status_code == 429:
+                        wait = parse_retry_after(resp.headers.get('Retry-After'))
+                        wait = wait or 30 * (2 ** attempt)
+                        base_sleep = min(base_sleep * 1.5, 30.0)
+                        consecutive_429 += 1
+                        print(f'  429 on {item.market_hash_name}, waiting {wait:.0f}s')
+                        time.sleep(wait)
+                    elif resp.status_code == 403:
+                        print(f'  403 on {item.market_hash_name}, retrying after respawn')
+                        break
+                    elif resp.status_code == 200 and 'json' in resp.headers.get('content-type', ''):
+                        data = resp.json()
+                        consecutive_429 = 0
+                        break
+                except httpx.HTTPError as e:
+                    print(f'  network error on {item.market_hash_name}: {e}, waiting 30s')
+                    time.sleep(30)
+            if remaining and consecutive_429 >= SESSION_CAP:
+                uncaught.append(item)
+                break
+            if data is None:
+                uncaught.append(item)
+                continue
+            if not data.get('success'):
+                print(f'  failed to fetch {item.market_hash_name}, discarding...')
+                continue
 
-        # on successful response, replace existing entry with new data:
-        with transaction.atomic():
-            # atomic block rolls back the delete on an error
-            PriceEntry.objects.filter(item=item).delete()
-            try:
-                PriceEntry.objects.create(
-                    item=item,
-                    min_price=parse_price(data.get('lowest_price', '')),
-                    median_price=parse_price(data.get('median_price', '')),
-                    volume=parse_volume(data.get('volume', '')),
-                )
-            except ValueError:
-                print(f'unparseable price for {item.market_hash_name}: {data}')
+            # on successful response, replace existing entry with new data:
+            with transaction.atomic():
+                # atomic block rolls back the delete on an error
+                PriceEntry.objects.filter(item=item).delete()
+                try:
+                    PriceEntry.objects.create(
+                        item=item,
+                        min_price=parse_price(data.get('lowest_price', '')),
+                        median_price=parse_price(data.get('median_price', '')),
+                        volume=parse_volume(data.get('volume', '')),
+                    )
+                except ValueError:
+                    print(f'unparseable price for {item.market_hash_name}: {data}')
 
-        print(f'[{i}/{len(to_update)}] {item.market_hash_name}: '
-              f'min={data.get("lowest_price")} median={data.get("median_price")}')
-        time.sleep(base_sleep + random.uniform(0, 1.0))
+            print(f'[{done}/{total}] {item.market_hash_name}: '
+                  f'min={data.get("lowest_price")} median={data.get("median_price")}')
+            time.sleep(base_sleep + random.uniform(0, 1.0))
+        remaining = remaining + uncaught
+
+    if remaining:
+        print(f'run exhausted; {len(remaining)} items left, re-run to pick up where this stopped')
 
 def parse_market_hash_name(full_string: str):
     """ parse the market hash name of an item into its components """
