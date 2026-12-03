@@ -28,6 +28,8 @@ VARIANTS = ('StatTrak™', 'Souvenir')
 
 ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
 
+WANTED_TYPES = ('weapon', 'knife', 'gloves')
+
 def scrape_price_overview(overwrite: bool = False):
     """ scrape the price overview for all items """
     client = httpx.Client(headers={'User-Agent': 'Mozilla/5.0'}, timeout=30.0)
@@ -37,17 +39,17 @@ def scrape_price_overview(overwrite: bool = False):
     all_items = json.loads(open(list_file).read())
 
     # add unknown items to the Item table:
-    known = {item.market_name: item for item in Item.objects.all().only('id', 'market_name')}
+    known = {item.market_hash_name: item for item in Item.objects.filter(item_type__in=WANTED_TYPES).only('id', 'market_hash_name')}
     pending = []
-    for market_name in all_items:
-        if market_name in known:
-            item = known[market_name]
+    for market_hash_name in all_items:
+        if market_hash_name in known:
+            item = known[market_hash_name]
         else:
-            fields = parse_market_hash_name(market_name)
+            fields = parse_market_hash_name(market_hash_name)
             if fields is None:
-                print(f"Skipping unsupported item: {market_name}")
+                print(f"Skipping unsupported item: {market_hash_name}")
                 continue
-            item = Item.objects.create(**fields, market_hash_name=market_name)
+            item = Item.objects.create(market_hash_name=market_hash_name, collection='', **fields)
         pending.append(item)
     print(f'{len(pending)} skins in list, {len(pending) - len(known)} new')
 
@@ -65,21 +67,23 @@ def scrape_price_overview(overwrite: bool = False):
         for attempt in range(5):
             try:
                 resp = client.get(OVERVIEW_URL, params={
-                    'appid': APPID, 'market_hash_name': item.market_name,
+                    'appid': APPID, 'market_hash_name': item.market_hash_name,
                     'currency': 1, 'country': 'US'})
+                print(f'response: {resp}')
                 if resp.status_code in (403, 429) or 'json' not in resp.headers['content-type']:
                     raise httpx.HTTPError('rate limited')
                 data = resp.json()
                 break
             except Exception as e:
-                wait = 120 * (2 ** attempt)
-                print(f'\n  limited/error on {item.market_name}, waiting {wait}s')
+                print(f'  error on {item.market_hash_name}: {e}')
+                wait = 5 * (2 ** attempt)
+                print(f'  limited/error on {item.market_hash_name}, waiting {wait}s')
                 time.sleep(wait)
         if data is None:
-            print(f'\n  failed to fetch {item.market_name} after 5 attempts, skipping...')
+            print(f'  failed to fetch {item.market_hash_name} after 5 attempts, skipping...')
             continue
         if not data.get('success'):
-            print(f'\n  failed to fetch {item.market_name}, discarding...')
+            print(f'  failed to fetch {item.market_hash_name}, discarding...')
             continue
 
         # on successful response, replace existing entry with new data:
@@ -94,8 +98,10 @@ def scrape_price_overview(overwrite: bool = False):
                     volume=parse_volume(data.get('volume', '')),
                 )
             except ValueError:
-                print(f'unparseable price for {item.market_name}: {data}')
+                print(f'unparseable price for {item.market_hash_name}: {data}')
         
+        print(f'[{i}/{len(to_fetch)}] {item.market_name}: '
+              f'min={data.get("lowest_price")} median={data.get("median_price")}')
         time.sleep(3.5 + random.random())
 
 def parse_market_hash_name(full_string: str):
@@ -118,14 +124,18 @@ def parse_market_hash_name(full_string: str):
             break
     
     # get type and subtype:
+    # TODO: fix vanilla knife handling and agents
     type_string, sep, name = rest.partition(' | ')
     if not type_string or not sep or not name:
         return None  # this item is not a weapon skin; it will be supported later
 
     if type_string.startswith('★'):
         item_type = 'gloves' if 'Gloves' in type_string else 'knife'
+    elif condition is None:
+        return None
     else:
         item_type = 'weapon'
+    
     subtype = type_string.lstrip('★').strip()  # remove the star and whitespace
 
     return {
