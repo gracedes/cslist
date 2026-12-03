@@ -6,6 +6,14 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+INT_TO_CONDITION = {
+    4: "Factory New",
+    3: "Minimal Wear",
+    2: "Field-Tested",
+    1: "Well-Worn",
+    0: "Battle-Scarred"
+}
+
 class Item(models.Model):
     """ represents a single skin in a single variant and condition """
     name = models.TextField()                         # the name of the item
