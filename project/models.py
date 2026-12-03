@@ -22,13 +22,9 @@ class Item(models.Model):
 
     def __str__(self):
         """ return a string represendation of an Item """
-        strRows = [(f'{self.variant} ' if self.variant != '' else '') 
-                   + (f'{self.subtype} | ' if self.subtype != '' else '')
+        strRows = [(f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
                    + f'{self.name}']
-        strRows.append(f'{self.item_type}')
-        strRows.append(f'condition: {INT_TO_CONDITION.get(self.condition, "N/A")}' if self.condition != None else 'condition: N/A')
-        strRows.append(f'collection: {self.collection}')
-        return '\n'.join(strRows)
+        return strRows[0]
 
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """
@@ -43,7 +39,7 @@ class ItemVariant(models.Model):
         strRows.append(f'variant: {self.variant}')
         strRows.append(f'condition: {INT_TO_CONDITION.get(self.condition, "N/A")}' if self.condition != None else 'condition: N/A')
         strRows.append(f'market_hash_name: {self.market_hash_name}')
-        return '\n'.join(strRows)
+        return self.market_hash_name
 
 class PriceEntry(models.Model):
     """ the latest listing price for an item """

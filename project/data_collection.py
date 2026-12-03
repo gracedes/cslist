@@ -34,10 +34,15 @@ SESSION_CAP = 6
 MAX_RESTARTS = 3
 SESSION_GAP_MIN = 45
 
-def populate_item_table():
+def populate_item_table(overwrite: bool = False):
     """ populate the Item table with items from the item list """
     file = __file__.replace('data_collection.py', ITEM_LIST_PATH)
     all_items = json.loads(open(file).read())
+
+    if overwrite:
+        print(f'overwriting Item and ItemVariant tables')
+        Item.objects.all().delete()
+        ItemVariant.objects.all().delete()
 
     for market_hash_name in all_items:
         # if variant does not exist in the table:
@@ -45,16 +50,17 @@ def populate_item_table():
             fields = parse_market_hash_name(market_hash_name)
             if fields is None:
                 continue
-            ItemVariant.objects.create(market_hash_name=market_hash_name, **fields)
 
             # create parent item if it doesn't exist yet, otherwise get existing one:
             if not Item.objects.filter(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype']).exists():
                 item = Item.objects.create(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype'])
+                print(f'\nitem:    {item}')
             else:
                 item = Item.objects.get(name=fields['name'], item_type=fields['item_type'], subtype=fields['subtype'])
 
             # create variant:
-            ItemVariant.objects.create(item=item, variant=fields['variant'], condition=fields['condition'], market_hash_name=market_hash_name)
+            variant = ItemVariant.objects.create(item=item, variant=fields['variant'], condition=fields['condition'], market_hash_name=market_hash_name)
+            print(f'variant: {variant}')
 
 def scrape_price_overview(overwrite: bool = False):
     """ scrape the price overview for all items """
@@ -162,7 +168,7 @@ def parse_market_hash_name(full_string: str):
     for c in CONDITION_TO_INT.keys():
         if rest.endswith(f'({c})'):          # if name has a condition:
             condition = CONDITION_TO_INT[c]  # set condition
-            rest = rest[:-(len(c)+4)]        # trim condition and parentheses
+            rest = rest[:-(len(c)+3)]        # trim condition and parentheses
             break
     
     # get type and subtype:
