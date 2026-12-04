@@ -28,6 +28,7 @@ class Item(models.Model):
 
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """
+    # TODO: add image url field
     item = models.ForeignKey(Item, on_delete=models.CASCADE)    # foreignkey to the parent Item
     variant = models.TextField(blank=True)                 # StatTrak, souvenir, slab, etc
     condition = models.IntegerField(null=True, blank=True) # [0, 1, 2, 3, 4] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
@@ -43,32 +44,30 @@ class ItemVariant(models.Model):
 
 class PriceEntry(models.Model):
     """ the latest listing price for an item """
-    item = models.ForeignKey(Item, on_delete=models.CASCADE)
-    min_price = models.FloatField()     # the price of the item
-    median_price = models.FloatField()  # the median price of the item
-    volume = models.IntegerField()      # the volume sold
-    timestamp = models.DateTimeField(auto_now=True)  # the time this price was recorded
+    item_variant = models.ForeignKey(ItemVariant, on_delete=models.CASCADE)    # foreignkey to the parent ItemVariant
+    price = models.FloatField()     # the price of the item
+    count = models.IntegerField()  # the number listed
+    timestamp = models.DateTimeField()  # the time this price was recorded
 
     def __str__(self):
         """ return a string represendation of a PriceEntry """
-        strRows = [f'item: {self.item.name}']
-        strRows.append(f'min_price: {self.min_price}')
-        strRows.append(f'median_price: {self.median_price}')
-        strRows.append(f'volume: {self.volume}')
+        strRows = [f'item: {self.item_variant.market_hash_name}']
+        strRows.append(f'price: {self.price}')
+        strRows.append(f'count: {self.count}')
         strRows.append(f'timestamp: {self.timestamp}')
         return '\n'.join(strRows)
 
 class PriceHistoryEntry(models.Model):
     """ represents a single price history entry for an item """
-    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    item_variant = models.ForeignKey(ItemVariant, on_delete=models.CASCADE)
     price = models.FloatField()         # the price of the item
-    volume = models.IntegerField()      # the volume sold
+    count = models.IntegerField()      # the volume sold
     timestamp = models.DateTimeField()  # the time this price was recorded
 
     def __str__(self):
         """ return a string represendation of a PriceHistoryEntry """
-        strRows = [f'item: {self.item.name}']
+        strRows = [f'item: {self.item_variant.market_hash_name}']
         strRows.append(f'price: {self.price}')
-        strRows.append(f'volume: {self.volume}')
+        strRows.append(f'count: {self.count}')
         strRows.append(f'timestamp: {self.timestamp}')
         return '\n'.join(strRows)

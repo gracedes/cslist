@@ -29,7 +29,8 @@ WANTED_TYPES = ('weapon', 'knife', 'gloves')
 def fetch_data(pop_items: bool = False, 
                overwrite_items: bool = False,
                fetch_item_prices: bool = False,
-               fetch_sticker_prices: bool = False):
+               fetch_sticker_prices: bool = False,
+               pop_prices: bool = False):
     """ 
     multi-use data fetching script
     only calls the API if needed to reduce requests while testing
@@ -45,9 +46,9 @@ def fetch_data(pop_items: bool = False,
         # re-fetch the price data for all stickers and save to json
         fetch_price_data("stickers")
     
-    if fetch_item_prices or fetch_sticker_prices:
+    if pop_prices or fetch_item_prices or fetch_sticker_prices:
         # update price data tables from the json files:
-        pass    # TODO: implement later
+        populate_price_table(overwrite=(fetch_item_prices or fetch_sticker_prices))
 
 def populate_item_table(overwrite: bool = False):
     """ populate the Item table with items from the item list """
@@ -76,6 +77,44 @@ def populate_item_table(overwrite: bool = False):
             # create variant:
             variant = ItemVariant.objects.create(item=item, variant=fields['variant'], condition=fields['condition'], market_hash_name=market_hash_name)
             print(f'variant: {variant}')
+
+def populate_price_table(overwrite: bool = False):
+    """
+    populate the PriceEntry table with the latest price data from the json files
+    if overwrite is True, bump existing data to the PriceHistoryEntry table first 
+    """
+    for item_category in ['items']: # TODO: add sticker support later
+        file = __file__.replace('data_collection.py', f'data/{item_category[:-1]}_prices.json')
+        prices = json.loads(open(file).read())
+
+        for item in prices['items']:
+            # for now just get skins, ignore other items
+            if item['type'] not in ['skin']:
+                continue
+            
+            # get the model fields from the json file
+            market_hash_name = item['market_hash_name'].replace('\u2122', '™').replace('\u2605', '★')  # replace unicode with ascii
+            fields = parse_market_hash_name(market_hash_name)
+            if fields is None:
+                print(f'could not parse market hash name: {market_hash_name}')
+                continue
+            price = item['prices'][0]['price']
+            count = item['prices'][0]['count']
+            timestamp = item['prices'][0]['updated_at']    # this is a string but django can auto-parse it
+
+            # create the object with its item_variant foreignkey
+            item_variant = ItemVariant.objects.filter(market_hash_name=market_hash_name).first()
+            if overwrite and PriceEntry.objects.filter(item_variant=item_variant).exists():
+                # if overwriting, move the existing price entry to the history table first
+                old_price_entry = PriceEntry.objects.get(item_variant=item_variant)
+                PriceHistoryEntry.objects.create(item_variant=item_variant, price=old_price_entry.price, count=old_price_entry.count, timestamp=old_price_entry.timestamp)
+                print(f'moved old price entry for {item_variant} to history')
+            if item_variant is not None:
+                # if the foreignkey exists, update or create the price entry:
+                PriceEntry.objects.update_or_create(item_variant=item_variant, defaults={'price': price, 'count': count, 'timestamp': timestamp})            
+                print(f'updated price entry for {item_variant}: price={price}, count={count}, timestamp={timestamp}')
+            else:
+                print(f'could not find item_variant for market hash name: {market_hash_name}')
 
 def fetch_price_data(item_type: str):
     """ 
@@ -133,13 +172,3 @@ def parse_market_hash_name(full_string: str):
         'variant': variant,
         'condition': condition
     }
-
-def parse_price(s: str) -> float:
-    """ strip price string and convert to float """
-    s = s.replace('$', '').replace(',', '').strip()
-    return float(s) if s else None
-
-def parse_volume(s: str) -> int:
-    """ strip volume string and convert to int """
-    s = s.replace(',', '').strip()
-    return int(s) if s else 0
