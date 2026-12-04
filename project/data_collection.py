@@ -4,11 +4,10 @@
 # and parsing market data
 
 import json
-import random
-import time
 import httpx
 
 from django.db import transaction
+from django.conf import settings
 from .models import *
 
 # integer wear representations:
@@ -23,8 +22,32 @@ CONDITION_TO_INT = {v: k for k, v in INT_TO_CONDITION.items()}
 VARIANTS = ('StatTrak™', 'Souvenir')
 
 ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
+API_BASE_URL = 'https://api.skinstrack.com/v2'
 
 WANTED_TYPES = ('weapon', 'knife', 'gloves')
+
+def fetch_data(pop_items: bool = False, 
+               overwrite_items: bool = False,
+               fetch_item_prices: bool = False,
+               fetch_sticker_prices: bool = False):
+    """ 
+    multi-use data fetching script
+    only calls the API if needed to reduce requests while testing
+    """
+    if pop_items:
+        # repopulate the item tables from the list of items
+        populate_item_table(overwrite=overwrite_items)
+
+    if fetch_item_prices:
+        # re-fetch the price data for all items and save to json
+        fetch_price_data("items")
+    if fetch_sticker_prices:
+        # re-fetch the price data for all stickers and save to json
+        fetch_price_data("stickers")
+    
+    if fetch_item_prices or fetch_sticker_prices:
+        # update price data tables from the json files:
+        pass    # TODO: implement later
 
 def populate_item_table(overwrite: bool = False):
     """ populate the Item table with items from the item list """
@@ -53,6 +76,21 @@ def populate_item_table(overwrite: bool = False):
             # create variant:
             variant = ItemVariant.objects.create(item=item, variant=fields['variant'], condition=fields['condition'], market_hash_name=market_hash_name)
             print(f'variant: {variant}')
+
+def fetch_price_data(item_type: str):
+    """ 
+    get the latest price data for all {item_type} and save as a json 
+    API supports item_types 'items' and 'stickers'
+    """
+    response = httpx.get(f'{API_BASE_URL}/free/{item_type}',
+                         headers={'X-API-KEY': settings.SKINSTRACK_API_KEY})
+
+    if response.status_code != 200:
+        print(f'API Error: {response.json()}')
+    else:
+        # write the data to a local file to save
+        with open(__file__.replace('data_collection.py', f'data/{item_type[:-1]}_prices.json'), 'w') as file:
+            json.dump(response.json(), file, indent=4)
 
 def parse_market_hash_name(full_string: str):
     """ parse the market hash name of an item into its components """
