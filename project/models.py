@@ -65,22 +65,6 @@ class PriceEntry(models.Model):
         strRows.append(f'timestamp: {self.timestamp}')
         return '\n'.join(strRows)
 
-class PriceHistoryEntry(models.Model):
-    """ represents a single price history entry for an item """
-    # TODO: merge price entry models
-    item_variant = models.ForeignKey(ItemVariant, on_delete=models.CASCADE)
-    price = models.FloatField()         # the price of the item
-    count = models.IntegerField()      # the volume sold
-    timestamp = models.DateTimeField()  # the time this price was recorded
-
-    def __str__(self):
-        """ return a string represendation of a PriceHistoryEntry """
-        strRows = [f'item: {self.item_variant.market_hash_name}']
-        strRows.append(f'price: {self.price}')
-        strRows.append(f'count: {self.count}')
-        strRows.append(f'timestamp: {self.timestamp}')
-        return '\n'.join(strRows)
-
 class Profile(models.Model):
     """ a user's profile """
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project')
