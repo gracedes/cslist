@@ -103,3 +103,41 @@ class Profile(models.Model):
     
     # TODO: get_watchlists function
 
+class Watchlist(models.Model):
+    """ a user-created watchlist of items """
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    name = models.TextField()
+    is_private = models.BooleanField(default=False)
+    items = models.ManyToManyField(Item, blank=True)
+
+    def __str__(self):
+        """ string representation of a watchlist """
+        strRows = [f'name: {self.name}']
+        strRows.append(f'profile: {self.profile.username}')
+        strRows.append(f'is private: {self.is_private}')
+        strRows.append(f'items: {[item.name for item in self.items.all()]}')
+        return '\n'.join(strRows)
+
+class Like(models.Model):
+    """ a like on a watchlist """
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE)
+
+    def __str__(self):
+        """ string representation of a like """
+        return f'profile: {self.profile.username} | watchlist: {self.watchlist.name}'
+
+class Comment(models.Model):
+    """ a comment on a watchlist """
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE)
+    text = models.TextField()
+    timestamp = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        """ string representation of a comment """
+        strRows = [f'profile: {self.profile.username}']
+        strRows.append(f'watchlist: {self.watchlist.name}')
+        strRows.append(f'text: {self.text}')
+        strRows.append(f'timestamp: {self.timestamp}')
+        return '\n'.join(strRows)
