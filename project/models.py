@@ -42,6 +42,14 @@ class ItemVariant(models.Model):
         strRows.append(f'market_hash_name: {self.market_hash_name}')
         return self.market_hash_name
 
+    def get_latest_price(self):
+        """ returns the latest price entry for this item variant """
+        return PriceEntry.objects.filter(item_variant=self).order_by('-timestamp').first()
+    
+    def get_price_history(self):
+        """ returns the price history entries for this item variant """
+        return PriceHistoryEntry.objects.filter(item_variant=self).order_by('-timestamp')
+
 class PriceEntry(models.Model):
     """ the latest listing price for an item """
     item_variant = models.ForeignKey(ItemVariant, on_delete=models.CASCADE)    # foreignkey to the parent ItemVariant
@@ -59,6 +67,7 @@ class PriceEntry(models.Model):
 
 class PriceHistoryEntry(models.Model):
     """ represents a single price history entry for an item """
+    # TODO: merge price entry models
     item_variant = models.ForeignKey(ItemVariant, on_delete=models.CASCADE)
     price = models.FloatField()         # the price of the item
     count = models.IntegerField()      # the volume sold
@@ -71,3 +80,26 @@ class PriceHistoryEntry(models.Model):
         strRows.append(f'count: {self.count}')
         strRows.append(f'timestamp: {self.timestamp}')
         return '\n'.join(strRows)
+
+class Profile(models.Model):
+    """ a user's profile """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project')
+    username = models.TextField()
+    profile_picture = models.ImageField(blank=True)
+    join_date = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        """ string representation of a profile """
+        strRows = [f'username: {self.username}']
+        strRows.append(f'user: {self.user}')
+        strRows.append(f'pfp url: {self.profile_picture.url}')
+        strRows.append(f'join date: {self.join_date}')
+        return '\n'.join(strRows)
+
+    def get_pfp_url(self) -> str:
+        """ returns the url of the profile picture """
+        if self.profile_picture != None: return self.profile_picture.url
+        else: return 'https://cdn.pfps.gg/pfps/5797-default-blue.png'
+    
+    # TODO: get_watchlists function
+
