@@ -4,4 +4,8 @@ from .models import *
 admin.site.register(Item)
 admin.site.register(ItemVariant)
 admin.site.register(PriceEntry)
-admin.site.register(PriceHistoryEntry)
+
+admin.site.register(Profile)
+admin.site.register(Watchlist)
+admin.site.register(Like)
+admin.site.register(Comment)
