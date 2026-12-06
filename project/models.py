@@ -5,14 +5,7 @@
 
 from django.db import models
 from django.contrib.auth.models import User
-
-INT_TO_CONDITION = {
-    4: "Factory New",
-    3: "Minimal Wear",
-    2: "Field-Tested",
-    1: "Well-Worn",
-    0: "Battle-Scarred"
-}
+from .data_collection import INT_TO_CONDITION, VARIANTS
 
 class Item(models.Model):
     """ represents a single item with a unique name and type """
@@ -22,9 +15,39 @@ class Item(models.Model):
 
     def __str__(self):
         """ return a string represendation of an Item """
-        strRows = [(f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
+        return [(f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
                    + f'{self.name}']
-        return strRows[0]
+    
+    def get_variants(self):
+        """ get variants of this item from the ItemVariant table """
+        return ItemVarient.objects.filter(item=self)
+    
+    def get_possible_variant(self):
+        """
+        get a list of possible variants for this Item
+        Note: I'm going to use the traditional StatTrak and Souvenir differences
+        and ignore the new custom Souvenir system which allows any Item to be a Souvenir
+        """
+        if ItemVariant.objects.filter(variant=VARIANTS[0]).exists():
+            return VARIANTS[0]
+        elif ItemVarian.objects.filter(variant=VARIANTS[1]).exists():
+            return VARIANTS[1]
+        else: return ''
+    
+    def get_possible_conditions(self):
+        """
+        return a string of ints of conditions that this item has variants in
+        append 5 + int for possible variant (e.g. a skin with normal and StatTrak
+        variants available only in FN, MW, and FT will return '273849'), 
+        allowing me to then query it with conditions.contains() in views.py
+        """
+        variants = ''
+        special = self.get_possible_variant()
+        for variant in INT_TO_CONDITION.keys():
+            if ItemVariant.objects.filter(condition=condition).exists():
+                variants += str(variant)
+            if ItemVariant.object.filter(condition=condition, variant=special).exists():
+                variants += str(variant + 5)
 
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """
@@ -101,6 +124,18 @@ class Watchlist(models.Model):
         strRows.append(f'is private: {self.is_private}')
         strRows.append(f'items: {[item.name for item in self.items.all()]}')
         return '\n'.join(strRows)
+
+    def get_items(self):
+        """ returns the items in this watchlist """
+        return self.items.all()
+    
+    def get_num_likes(self):
+        """ returns the number of likes on this watchlist """
+        return Like.objects.filter(watchlist=self).count()
+    
+    def get_comments(self):
+        """ get comments on this watchlist """
+        return Comment.objects.filter(watchlist=self)
 
 class Like(models.Model):
     """ a like on a watchlist """
