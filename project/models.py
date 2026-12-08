@@ -51,6 +51,11 @@ class Item(models.Model):
             if ItemVariant.object.filter(condition=condition, variant=special).exists():
                 variants += str(variant + 5)
 
+    def get_watchlists(self):
+        """ returns the watchlists this item appears in """
+        # TODO: have item detail view show a paginated feed of watchlists it appears in, sorted by likes
+        return Watchlist.objects.filter(listitemrelation__item=self)
+
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """
     # TODO: add image url field
@@ -117,7 +122,6 @@ class Watchlist(models.Model):
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
     name = models.TextField()
     is_private = models.BooleanField(default=False)
-    items = models.ManyToManyField(Item, blank=True)
 
     def __str__(self):
         """ string representation of a watchlist """
@@ -129,7 +133,7 @@ class Watchlist(models.Model):
 
     def get_items(self):
         """ returns the items in this watchlist """
-        return self.items.all()
+        return Item.objects.filter(listitemrelation__watchlist=self)
     
     def get_num_likes(self):
         """ returns the number of likes on this watchlist """
@@ -138,6 +142,14 @@ class Watchlist(models.Model):
     def get_comments(self):
         """ get comments on this watchlist """
         return Comment.objects.filter(watchlist=self)
+
+class ListItemRelation(models.Model):
+    """ a relation between a Watchlist and an Item """
+    watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE)
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+
+    def __str__(self):
+        return f'{watchlist} contains item {item}'
 
 class Like(models.Model):
     """ a like on a watchlist """

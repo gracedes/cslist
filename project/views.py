@@ -21,11 +21,10 @@ class WatchlistView(ListView):
     def get_context_data(self, **kwargs):
         """ get information about the Watchlist """
         context = super().get_context_data(**kwargs)
-        context['watchlist'] = Watchlist.object.get(pk=self.kwargs['pk')
+        context['watchlist'] = Watchlist.object.get(pk=self.kwargs['pk'])
         context['owner'] = context['watchlist'].profile
         return context
     
     def get_queryset(self):
         """ get the queryset of Items in this Watchlist """
-        # return all items in this watchlist's ManyToMany field:
-        return Watchlist.object.get(pk=self.kwargs['pk').items.all()
+        return Watchlist.object.get(pk=self.kwargs['pk']).get_items()

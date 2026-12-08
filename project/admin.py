@@ -7,5 +7,6 @@ admin.site.register(PriceEntry)
 
 admin.site.register(Profile)
 admin.site.register(Watchlist)
+admin.site.register(ListItemRelation)
 admin.site.register(Like)
 admin.site.register(Comment)
