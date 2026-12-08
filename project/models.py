@@ -17,6 +17,8 @@ class Item(models.Model):
         """ return a string represendation of an Item """
         return [(f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
                    + f'{self.name}']
+
+    # TODO: image urls for Items
     
     def get_variants(self):
         """ get variants of this item from the ItemVariant table """
