@@ -5,7 +5,7 @@
 
 from django.db import models
 from django.contrib.auth.models import User
-from .data_collection import INT_TO_CONDITION, VARIANTS
+from .constants import *
 
 class Item(models.Model):
     """ represents a single item with a unique name and type """
