@@ -115,13 +115,16 @@ class Profile(models.Model):
         if self.profile_picture != None: return self.profile_picture.url
         else: return 'https://cdn.pfps.gg/pfps/5797-default-blue.png'
     
-    # TODO: get_watchlists function
+    def get_watchlists(self):
+        """ get the queryset of watchlists by this profile """
+        return Watchlist.objects.filter(profile=self)
 
 class Watchlist(models.Model):
     """ a user-created watchlist of items """
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
     name = models.TextField()
     is_private = models.BooleanField(default=False)
+    timestamp = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         """ string representation of a watchlist """
