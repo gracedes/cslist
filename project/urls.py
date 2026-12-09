@@ -1,0 +1,25 @@
+# File: urls.py
+# Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026
+# Descriptions: url direction for the project
+
+from django.urls import path
+from django.contrib.auth import views as auth_views
+from . import views
+
+urlpatterns = [
+    # main feed
+    path('', views.WatchlistFeed.as_view(), name='feed'),
+    # item detail
+    path('item/<int:pk>/', views.ItemView.as_view(), name='item'),
+    # watchlist detail + creation
+    path('watchlist/<int:pk>/', views.WatchlistView.as_view(), name='watchlist'),
+    path('watchlist/new/', views.CreateWatchlistView.as_view(), name='create_watchlist'),
+    # search
+    path('search/', views.SearchView.as_view(), name='search'),
+    # profile detail + creation
+    path('profile/<int:pk>/', views.ProfileView.as_view(), name='profile'),
+    path('profile/new/', views.CreateProfileView.as_view(), name='create_profile'),
+    # login and logout
+    path('login/', auth_views.LoginView.as_view(template_name='project/login.html', next_page='home'), name='login'),
+    path('logout/', auth_views.LogoutView.as_view(next_page='home'), name='logout'),
+]
