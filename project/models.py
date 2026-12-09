@@ -14,15 +14,15 @@ class Item(models.Model):
     subtype = models.TextField(blank=True)            # the item subtype (weapon, holo/foil, etc)
 
     def __str__(self):
-        """ return a string represendation of an Item """
-        return [(f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
-                   + f'{self.name}']
+        """ return a string representation of an Item """
+        return (f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
+                   + f'{self.name}'
 
     # TODO: image urls for Items
     
     def get_variants(self):
         """ get variants of this item from the ItemVariant table """
-        return ItemVarient.objects.filter(item=self)
+        return ItemVariant.objects.filter(item=self)
     
     def get_possible_variant(self):
         """
@@ -30,9 +30,9 @@ class Item(models.Model):
         Note: I'm going to use the traditional StatTrak and Souvenir differences
         and ignore the new custom Souvenir system which allows any Item to be a Souvenir
         """
-        if ItemVariant.objects.filter(variant=VARIANTS[0]).exists():
+        if ItemVariant.objects.filter(item=self, variant=VARIANTS[0]).exists():
             return VARIANTS[0]
-        elif ItemVarian.objects.filter(variant=VARIANTS[1]).exists():
+        elif ItemVariant.objects.filter(item=self, variant=VARIANTS[1]).exists():
             return VARIANTS[1]
         else: return ''
     
@@ -43,13 +43,14 @@ class Item(models.Model):
         variants available only in FN, MW, and FT will return '273849'), 
         allowing me to then query it with conditions.contains() in views.py
         """
-        variants = ''
+        conditions_string = ''
         special = self.get_possible_variant()
-        for variant in INT_TO_CONDITION.keys():
+        for condition in INT_TO_CONDITION.keys():
             if ItemVariant.objects.filter(condition=condition).exists():
-                variants += str(variant)
-            if ItemVariant.object.filter(condition=condition, variant=special).exists():
-                variants += str(variant + 5)
+                conditions_string += str(condition)
+            if special and ItemVariant.objects.filter(item=self, condition=condition, variant=special).exists():
+                conditions_string += str(condition + 5)
+        return conditions_string
 
     def get_watchlists(self):
         """ returns the watchlists this item appears in """
@@ -65,11 +66,7 @@ class ItemVariant(models.Model):
     market_hash_name = models.TextField(unique=True)  # the unique market hash name of the item variant
 
     def __str__(self):
-        """ return a string represendation of an ItemVariant """
-        strRows = [f'parent item: {self.item.name}']
-        strRows.append(f'variant: {self.variant}')
-        strRows.append(f'condition: {INT_TO_CONDITION.get(self.condition, "N/A")}' if self.condition != None else 'condition: N/A')
-        strRows.append(f'market_hash_name: {self.market_hash_name}')
+        """ return a string representation of an ItemVariant """
         return self.market_hash_name
 
     def get_latest_price(self):
@@ -88,7 +85,7 @@ class PriceEntry(models.Model):
     timestamp = models.DateTimeField()  # the time this price was recorded
 
     def __str__(self):
-        """ return a string represendation of a PriceEntry """
+        """ return a string representation of a PriceEntry """
         strRows = [f'item: {self.item_variant.market_hash_name}']
         strRows.append(f'price: {self.price}')
         strRows.append(f'count: {self.count}')
@@ -100,19 +97,19 @@ class Profile(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project')
     username = models.TextField()
     profile_picture = models.ImageField(blank=True)
-    join_date = models.DateTimeField(auto_now=True)
+    join_date = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         """ string representation of a profile """
         strRows = [f'username: {self.username}']
         strRows.append(f'user: {self.user}')
-        strRows.append(f'pfp url: {self.profile_picture.url}')
+        strRows.append(f'pfp url: {self.get_pfp_url()}')
         strRows.append(f'join date: {self.join_date}')
         return '\n'.join(strRows)
 
     def get_pfp_url(self) -> str:
         """ returns the url of the profile picture """
-        if self.profile_picture != None: return self.profile_picture.url
+        if self.profile_picture: return self.profile_picture.url
         else: return 'https://cdn.pfps.gg/pfps/5797-default-blue.png'
     
     def get_watchlists(self):
@@ -131,7 +128,7 @@ class Watchlist(models.Model):
         strRows = [f'name: {self.name}']
         strRows.append(f'profile: {self.profile.username}')
         strRows.append(f'is private: {self.is_private}')
-        strRows.append(f'items: {[item.name for item in self.items.all()]}')
+        strRows.append(f'items: {[item.name for item in self.get_items()]}')
         return '\n'.join(strRows)
 
     def get_items(self):
@@ -150,9 +147,10 @@ class ListItemRelation(models.Model):
     """ a relation between a Watchlist and an Item """
     watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE)
     item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    unique_together = ('watchlist', 'item') 
 
     def __str__(self):
-        return f'{watchlist} contains item {item}'
+        return f'{self.watchlist} contains item {self.item}'
 
 class Like(models.Model):
     """ a like on a watchlist """
