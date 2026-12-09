@@ -19,6 +19,7 @@ urlpatterns = [
     # profile detail + creation
     path('profile/<int:pk>/', views.ProfileView.as_view(), name='profile'),
     path('profile/new/', views.CreateProfileView.as_view(), name='create_profile'),
+    path('profile/<int:pk>/edit/', views.EditProfileView.as_view(), name='edit_profile'),
     # login and logout
     path('login/', auth_views.LoginView.as_view(template_name='project/login.html', next_page='feed'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='feed'), name='logout'),

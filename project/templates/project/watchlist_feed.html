@@ -10,13 +10,7 @@
 <div id="watchlists">
     {% for watchlist in watchlists %}
     <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">
-        <h3>
-            <p>{{ watchlist.name }}</p>
-            <p>by @{{ watchlist.profile.username }}</p>
-        </h3>
-        <!-- show the owner's profile picture, or default if blank -->
-        <img alt="{{ watchlist.profile.username }}'s profile picture"
-             src="{{ watchlist.profile.get_pfp_url }}"/>
+        <p>{{ watchlist.name }} by @{{ watchlist.profile.username }}</p>
     </a>
     {% empty %}
     <p>No public watchlists yet.</p>

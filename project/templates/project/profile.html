@@ -1,0 +1,70 @@
+<!-- templates/profile.html -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Description: displays a profile's picture, username, and watchlists -->
+
+{% extends 'project/base.html' %}
+
+{% block content %}
+<!-- profile header: square picture and username -->
+<div id="profile-header">
+    <img class="profile-picture-square"
+         alt="{{ profile.username }}'s profile picture"
+         src="{{ profile.get_pfp_url }}"/>
+    <h2>@{{ profile.username }}</h2>
+
+    {% if is_owner %}
+    <!-- the edit button reveals the form below it -->
+    <button type="button" class="nav-btn" id="edit-profile-toggle">Edit profile</button>
+    <div id="edit-profile-form" style="display: none;">
+        <form method="post" action="{% url 'edit_profile' profile.pk %}"
+              enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ edit_form.username.label_tag }}
+            {{ edit_form.username }}
+            {{ edit_form.username.errors }}
+            <p>{{ edit_form.username.help_text }}</p>
+            {{ edit_form.profile_picture.label_tag }}
+            {{ edit_form.profile_picture }}
+            {{ edit_form.profile_picture.errors }}
+            {{ edit_form.non_field_errors }}
+            <button type="submit">Save changes</button>
+        </form>
+    </div>
+    <a class="nav-btn" href="{% url 'create_watchlist' %}">Create watchlist</a>
+    {% endif %}
+</div>
+
+<!-- feed of the profile's watchlists, newest first -->
+<div id="watchlists">
+    {% for watchlist in watchlists %}
+    <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">
+        <p>{{ watchlist.name }}</p>
+    </a>
+    {% empty %}
+    <p>No watchlists yet.</p>
+    {% endfor %}
+</div>
+
+<!-- simple prev/next pagination, since the profile is paginated at 20 -->
+<div id="pagination">
+    {% if is_paginated %}
+    <p>Page {{ page_obj.number }} of {{ paginator.num_pages }}</p>
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}">Previous</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}">Next</a>
+    {% endif %}
+    {% endif %}
+</div>
+
+{% if is_owner %}
+<script>
+// toggle the edit form when the button is clicked
+document.getElementById('edit-profile-toggle').addEventListener('click', function () {
+    var form = document.getElementById('edit-profile-form');
+    form.style.display = form.style.display === 'none' ? 'block' : 'none';
+});
+</script>
+{% endif %}
+{% endblock %}

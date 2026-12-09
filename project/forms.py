@@ -7,9 +7,12 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 
 from .models import *
 
-def validate_username(value):
+def validate_username(value, current_user=None):
     """ ensure the username is not already taken """
-    if User.objects.filter(username=value).exists():
+    qs = User.objects.filter(username=value)
+    if current_user:
+        qs = qs.exclude(pk=current_user.pk)
+    if qs.exists():
         raise forms.ValidationError('That username is already taken.')
 
 class CreateProfileForm(forms.ModelForm):
@@ -22,6 +25,26 @@ class CreateProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
         fields = ['username', 'profile_picture']
+
+class EditProfileForm(forms.ModelForm):
+    """ form to edit an existing profile """
+    username = forms.CharField(
+        max_length=150,
+        validators=[UnicodeUsernameValidator()],
+    )
+
+    class Meta:
+        model = Profile
+        fields = ['username', 'profile_picture']
+
+    def clean_username(self):
+        """ ensure the username is not already taken by someone else """
+        username = self.cleaned_data['username']
+        qs = User.objects.filter(username=username).exclude(pk=self.instance.user_id)
+        if qs.exists():
+            raise forms.ValidationError('That username is already taken.')
+        return username
+
 
 class CreateWatchlistForm(forms.ModelForm):
     """ form to create a new watchlist """

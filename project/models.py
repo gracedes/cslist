@@ -93,7 +93,7 @@ class PriceEntry(models.Model):
 
 class Profile(models.Model):
     """ a user's profile """
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_profile')
     username = models.TextField()
     profile_picture = models.ImageField(blank=True)
     join_date = models.DateTimeField(auto_now_add=True)

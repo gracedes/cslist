@@ -35,23 +35,51 @@ class WatchlistView(ListView):
         """ get the queryset of Items in this Watchlist """
         return Watchlist.objects.get(pk=self.kwargs['pk']).get_items()
 
-class ProfileView(ListView):
-    """ a list of watchlists by this profile """
-    model = Watchlist
+class ProfileView(DetailView):
+    """ displays a profile's picture, username, and watchlists """
+    model = Profile
     template_name = 'project/profile.html'
-    context_object_name = 'watchlists'
+    context_object_name = 'profile'
     paginate_by = 20
 
-    def get_context_data(self, **kwargs):
-        """ provide profile details """
-        context = super().get_context_data(**kwargs)
-        context['profile'] = Profile.objects.get(pk=self.kwargs['pk'])
-        return context
-    
+    def get_object(self):
+        """ get the Profile object from the pk in the url """
+        return Profile.objects.get(pk=self.kwargs['pk'])
+
     def get_queryset(self):
         """ get the queryset of Watchlists by this Profile """
-        # TODO: add login and private/public differences later
-        return Watchlist.objects.filter(profile=Profile.objects.get(pk=self.kwargs['pk']))
+        watchlists = Watchlist.objects.filter(profile=self.kwargs['pk'])
+        is_owner = (self.request.user.is_authenticated
+                    and Profile.objects.filter(pk=self.kwargs['pk'],
+                                            user=self.request.user).exists())
+        if not is_owner:
+            watchlists = watchlists.filter(is_private=False)
+        return watchlists.order_by('-timestamp')
+
+    def get_context_data(self, **kwargs):
+        """ add the watchlists and, for the owner, the edit form """
+        context = super().get_context_data(**kwargs)
+        context['watchlists'] = self.get_queryset()
+        is_owner = (self.request.user.is_authenticated
+                    and self.object.user_id == self.request.user.pk)
+        context['is_owner'] = is_owner
+        if is_owner:
+            context['edit_form'] = EditProfileForm(instance=self.object)
+        return context
+    
+    def post(self, request, *args, **kwargs):
+        """ handle the embedded edit form's submission """
+        self.object = self.get_object()
+        form = EditProfileForm(request.POST, request.FILES, instance=self.object)
+        if form.is_valid():
+            profile = form.save(commit=False)
+            profile.user.username = form.cleaned_data['username']
+            profile.user.save()
+            profile.save()
+            return redirect('profile', pk=profile.pk)
+        # invalid: re-render the profile page with the errors in the form
+        context = self.get_context_data(edit_form=form)
+        return self.render_to_response(context)
 
 class ItemView(DetailView):
     """ detail view page for an item """
@@ -148,6 +176,33 @@ class CreateProfileView(CreateView):
     def get_invalid_url(self):
         """ return the url to redirect to after form submission failure """
         return reverse('create_profile')
+
+class EditProfileView(UpdateView):
+    """ handles the POST from the embedded edit form; never renders its own page """
+    form_class = EditProfileForm
+    model = Profile
+    login_required = True
+
+    def get_object(self):
+        """ only the owner can edit their profile """
+        return Profile.objects.get(user=self.request.user)
+
+    def form_valid(self, form):
+        """ keep the user's username in sync with the profile's """
+        profile = form.save(commit=False)
+        profile.user.username = form.cleaned_data['username']
+        profile.user.save()
+        profile.save()
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        """ redirect back to the profile page after saving """
+        return reverse('profile', kwargs={'pk': self.object.pk})
+
+    def get(self, request, *args, **kwargs):
+        """ if someone navigates here directly, send them back to the profile """
+        return redirect('profile', pk=self.request.user.profile_id)
+
 
 class CreateWatchlistView(CreateView):
     """ displays the form to create a new watchlist """

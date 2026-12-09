@@ -11,11 +11,11 @@
     <body>
         <!-- header -->
         <header>
-            {% if request.user.is_authenticated and request.user.profile %}
+            {% if request.user.is_authenticated and request.user.project_profile %}
             <!-- authenticated user with a profile -->
             <h1><a href="{% url 'feed' %}">CSList</a></h1>
-            <a href="{% url 'profile' request.user.profile.pk %}">
-                <img src="{{ request.user.profile.get_pfp_url }}" alt="profile picture">
+            <a href="{% url 'profile' request.user.project_profile.first.pk %}">
+                <img src="{{ request.user.project_profile.first.get_pfp_url }}" alt="profile picture">
             </a>
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
