@@ -1,0 +1,20 @@
+<!-- templates/create_watchlist.html -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Description: displays the form to create a new watchlist -->
+
+{% extends 'project/base.html' %}
+
+{% block content %}
+<h2>Create a watchlist</h2>
+<form method="post">
+    {% csrf_token %}
+    {{ form.name.label_tag }}
+    {{ form.name }}
+    {{ form.name.errors }}
+    <p>{{ form.name.help_text }}</p>
+    <!-- checkboxes are self-labeling, so no label_tag needed -->
+    {{ form.is_private }}
+    {{ form.is_private.errors }}
+    <button type="submit">Create watchlist</button>
+</form>
+{% endblock %}

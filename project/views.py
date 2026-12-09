@@ -115,7 +115,7 @@ class CreateProfileView(CreateView):
     """ displays the form to create a new profile """
     form_class = CreateProfileForm
     model = Profile
-    template_name = 'project/create_profile_form.html'
+    template_name = 'project/create_profile.html'
 
     def get_context_data(self, **kwargs):
         """ provide context for CreateProfileView """
@@ -154,7 +154,7 @@ class CreateWatchlistView(CreateView):
     login_required = True
     form_class = CreateWatchlistForm
     model = Watchlist
-    template_name = 'project/create_watchlist_form.html'
+    template_name = 'project/create_watchlist.html'
 
     def form_valid(self, form):
         """ set the profile and save the watchlist """
