@@ -1,0 +1,46 @@
+<!-- templates/base.html -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Description: base template for the market watch app -->
+
+{% load static %}
+<html>
+    <head>
+        <title>Market Watch</title>
+        <link rel="stylesheet" href="{% static 'project.css' %}">
+    </head>
+    <body>
+        <!-- header -->
+        <header>
+            {% if request.user.is_authenticated and request.user.profile %}
+            <!-- authenticated user with a profile -->
+            <h1><a href="{% url 'feed' %}">CSList</a></h1>
+            <a href="{% url 'profile' request.user.profile.pk %}">
+                <img src="{{ request.user.profile.get_pfp_url }}" alt="profile picture">
+            </a>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">Logout</button>
+            </form>
+            {% else %}
+            <h1><a href="{% url 'feed' %}">CSList</a></h1>
+            <form method="get" action="{% url 'search' %}">
+                <input type="text" name="query" placeholder="Search items or lists...">
+                <button type="submit">Search</button>
+            </form>
+            {% if request.user.is_authenticated %}
+            <p>user: {{ request.user }}</p>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">Logout</button>
+            </form>
+            {% else %}
+            <p></p>
+            <a href="{% url 'login' %}">Login</a>
+            <a href="{% url 'create_profile' %}">Create account</a>
+            {% endif %}
+            {% endif %}
+        </header>
+        {% block content %}
+        {% endblock %}
+    </body>
+</html>

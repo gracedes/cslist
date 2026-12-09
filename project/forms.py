@@ -3,6 +3,8 @@
 # Descriptions: contains the form fields profile and watchlist creation
 
 from django import forms
+from django.contrib.auth.validators import UnicodeUsernameValidator
+
 from .models import *
 
 def validate_username(value):
@@ -14,7 +16,7 @@ class CreateProfileForm(forms.ModelForm):
     """ form to create a new profile """
     username = forms.CharField(
         max_length=50,
-        validators=[UsernameValidator(), validate_username],
+        validators=[UnicodeUsernameValidator(), validate_username],
     )
 
     class Meta:

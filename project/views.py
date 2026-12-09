@@ -9,10 +9,10 @@ from django import forms
 from django.urls import reverse
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.decorators import login_required
 
 from .models import *
 from .constants import *
+from .forms import *
 
 import plotly
 import plotly.graph_objs as go
@@ -149,9 +149,9 @@ class CreateProfileView(CreateView):
         """ return the url to redirect to after form submission failure """
         return reverse('create_profile')
 
-@login_required
 class CreateWatchlistView(CreateView):
     """ displays the form to create a new watchlist """
+    login_required = True
     form_class = CreateWatchlistForm
     model = Watchlist
     template_name = 'project/create_watchlist_form.html'
