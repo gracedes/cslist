@@ -15,8 +15,7 @@ class Item(models.Model):
 
     def __str__(self):
         """ return a string representation of an Item """
-        return (f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ')
-                   + f'{self.name}'
+        return (f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ') + f'{self.name}'
 
     # TODO: image urls for Items
     
