@@ -5,6 +5,11 @@
 from django.shortcuts import render
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.db.models import Q
+from django import forms
+from django.urls import reverse
+from django.contrib.auth import login
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.decorators import login_required
 
 from .models import *
 from .constants import *
@@ -105,3 +110,59 @@ class SearchView(ListView):
         query = self.request.GET.get('query')
         context['watchlists'] = Watchlist.objects.filter(Q(name__icontains=query) & Q(is_private=False))
         return context
+
+class CreateProfileView(CreateView):
+    """ displays the form to create a new profile """
+    form_class = CreateProfileForm
+    model = Profile
+    template_name = 'project/create_profile_form.html'
+
+    def get_context_data(self, **kwargs):
+        """ provide context for CreateProfileView """
+        context = super().get_context_data(**kwargs)
+        context['user_form'] = UserCreationForm()
+        return context
+
+    def form_valid(self, form):
+        """ ensure that the create form is valid """
+        # create and save the user
+        user_form = UserCreationForm(self.request.POST)
+        if user_form.is_valid():
+            user = user_form.save()
+        else:
+            return self.form_invalid(form)
+        # login the user
+        login(self.request, user, backend='django.contrib.auth.backends.ModelBackend')
+
+        # create and save the profile
+        profile = form.save(commit=False)
+        profile.user = user
+        profile.save()
+
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        """ return the url to redirect to after form submission success """
+        return reverse('profile', kwargs={'pk': Profile.objects.get(user=self.request.user).pk})
+
+    def get_invalid_url(self):
+        """ return the url to redirect to after form submission failure """
+        return reverse('create_profile')
+
+@login_required
+class CreateWatchlistView(CreateView):
+    """ displays the form to create a new watchlist """
+    form_class = CreateWatchlistForm
+    model = Watchlist
+    template_name = 'project/create_watchlist_form.html'
+
+    def form_valid(self, form):
+        """ set the profile and save the watchlist """
+        watchlist = form.save(commit=False)
+        watchlist.profile = Profile.objects.get(user=self.request.user)
+        watchlist.save()
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        """ return the url to redirect to after form submission success """
+        return reverse('watchlist', kwargs={'pk': self.object.pk})
