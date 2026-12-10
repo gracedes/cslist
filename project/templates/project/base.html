@@ -12,6 +12,16 @@
     <body>
         <!-- header -->
         <header>
+            <!-- global item search, visible to everyone -->
+            <div class="nav-search">
+                <form method="get" action="{% url 'search' %}" id="global-search-form">
+                    <input type="text" id="global-search-query" name="query"
+                        placeholder="Search items..."
+                        autocomplete="off"
+                        {% if request.GET.query %}value="{{ request.GET.query }}"{% endif %}>
+                    <div id="global-search-autofill" class="autofill"></div>
+                </form>
+            </div>
             {% if request.user.is_authenticated and request.user.project_profile.exists %}
             {% with current_profile=request.user.project_profile.first %}
             <!-- authenticated user with a profile -->
@@ -46,6 +56,57 @@
         {% block content %}
         {% endblock %}
         
+        <script>
+        // global item search bar: first-10 preview, each match links to its
+        // item page; enter follows the top match, or the results page if none
+        (function () {
+            var input = document.querySelector('#global-search-query');
+            var dropdown = document.querySelector('#global-search-autofill');
+            var form = document.querySelector('#global-search-form');
+            if (!input || !dropdown || !form) { return; }
+
+            function clearDropdown() { dropdown.innerHTML = ''; }
+
+            // fetch up to 10 matching items while typing, debounced
+            var timer = null;
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    fetch('{% url "search_items" %}?query=' +
+                          encodeURIComponent(input.value))
+                        .then(function (response) { return response.json(); })
+                        .then(function (items) {
+                            clearDropdown();
+                            items.forEach(function (item) {
+                                var link = document.createElement('a');
+                                link.textContent = item.name;
+                                link.href = item.url;
+                                link.className = 'autofill-entry';
+                                dropdown.appendChild(link);
+                            });
+                        });
+                }, 200);
+            });
+
+            // enter: if exactly one item matches, go straight to its
+            // detail page; otherwise submit the form to the search
+            // results page
+            form.addEventListener('submit', function (event) {
+                var matches = dropdown.querySelectorAll('a');
+                if (matches.length === 1) {
+                    event.preventDefault();
+                    window.location.href = matches[0].href;
+                }
+            });
+
+            // clicking outside the bar hides the suggestions
+            document.addEventListener('click', function (event) {
+                if (!form.contains(event.target)) {
+                    clearDropdown();
+                }
+            });
+        })();
+        </script>
         <!-- any per-page scripts go just before the body closes -->
         {% block scripts %}
         {% endblock %}

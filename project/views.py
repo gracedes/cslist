@@ -101,24 +101,14 @@ class ProfileView(DetailView):
 class ItemView(DetailView):
     """ detail view page for an item """
     model = Item
-    template_name = 'project/item_detail.html'
+    template_name = 'project/item.html'
     context_object_name = 'item'
 
     def get_context_data(self, **kwargs):
-        """ provide item variants """
+        """ add the graph and the top watchlists containing this item """
         context = super().get_context_data(**kwargs)
-
-        context['variant_type'] = context['item'].get_possible_variant()
-        context['variants'] = context['item'].get_variants()
-
-        # get existing conditions and pass as a 2D bool array:
-        condition_string = context['item'].get_possible_conditions()
-        normal_conditions  = [char in condition_string for char in '01234']
-        variant_conditions = [char in condition_string for char in '56789']
-        context['condition_bools'] = [normal_conditions, variant_conditions]
-
-        # TODO: only show public watchlists or privates you own
-        context['watchlists'] = item.get_watchlists().filter(is_private=False)   # watchlists this item is in
+        context['graph'] = self.object.get_full_price_graph_html()
+        context['top_watchlists'] = self.object.get_top_watchlists()
         return context
 
 class WatchlistFeed(ListView):
@@ -137,23 +127,32 @@ class SearchView(ListView):
     """ shows the search results for a query """
     model = Item
     template_name = 'project/search_results.html'
+    context_object_name = 'items'
+    paginate_by = 20
 
     def dispatch(self, request, *args, **kwargs):
-        """ override dispatch to get the query from the request """
+        """ if there is no query, show the empty search page instead """
         if 'query' not in self.request.GET:
             return render(request, 'project/search.html')
-        else: return super().dispatch(request, *args, **kwargs)
+        return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        """ override get_queryset to filter by query """
+        """ all items whose name or subtype matches every term """
         query = self.request.GET.get('query')
-        return Item.objects.filter(Q(name__icontains=query) | Q(subtype__icontains=query))
+        items = Item.objects.all()
+        for term in query.split():
+            items = items.filter(Q(name__icontains=term) | Q(subtype__icontains=term))
+        return items.order_by('name')
 
     def get_context_data(self, **kwargs):
-        """ add the query and maching watchlists to the context """
+        """ add the query and matching public watchlists to the context """
         context = super().get_context_data(**kwargs)
         query = self.request.GET.get('query')
-        context['watchlists'] = Watchlist.objects.filter(Q(name__icontains=query) & Q(is_private=False))
+        context['query'] = query
+        watchlists = Watchlist.objects.filter(is_private=False)
+        for term in query.split():
+            watchlists = watchlists.filter(name__icontains=term)
+        context['watchlists'] = watchlists.order_by('-timestamp')
         return context
 
 class CreateProfileView(CreateView):
@@ -277,9 +276,11 @@ def search_items(request):
     for term in terms:
         items = items.filter(
             Q(name__icontains=term) | Q(subtype__icontains=term))
-    return JsonResponse(
-        [{'pk': i.pk, 'name': f'{i.subtype} | {i.name}'} for i in
-         items.order_by('name')[:10]], safe=False)
+    results = [{'pk': i.pk,
+                'name': f'{i.subtype} | {i.name}',
+                'url': reverse('item', kwargs={'pk': i.pk})}
+               for i in items.order_by('name')[:10]]
+    return JsonResponse(results, safe=False)
 
 @login_required
 def add_item_to_watchlist(request, pk):

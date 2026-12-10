@@ -1,0 +1,30 @@
+<!-- templates/search_results.html -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Description: search results for a query, includes items and public watchlists -->
+
+{% extends 'project/base.html' %}
+
+{% block content %}
+<h1>Search results for "{{ query }}"</h1>
+
+<h2>Items</h2>
+<div id="items">
+    {% for item in items %}
+    {% include 'project/list_item.html' %}
+    {% empty %}
+    <p>No items found.</p>
+    {% endfor %}
+</div>
+
+<h2>Watchlists</h2>
+<div id="watchlists">
+    {% for watchlist in watchlists %}
+    <p>
+        <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">{{ watchlist.name }}</a>
+        by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
+    </p>
+    {% empty %}
+    <p>No watchlists found.</p>
+    {% endfor %}
+</div>
+{% endblock %}

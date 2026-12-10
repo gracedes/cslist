@@ -7,6 +7,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from .constants import *
 import plotly.graph_objects as go
+from django.db.models import Count
 
 class Item(models.Model):
     """ represents a single item with a unique name and type """
@@ -86,19 +87,45 @@ class Item(models.Model):
         fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=200)
         return fig.to_html(include_plotlyjs=False,
                            config={'responsive': True, 'displayModeBar': False})
+    
+    def get_full_price_graph_html(self):
+        """ return a plotly price-history graph of every available
+            condition on the normal variant, overlaid, as an HTML fragment """
+        fig = go.Figure()
+        for condition in range(5):
+            prices = PriceEntry.objects.filter(
+                item_variant__item=self,
+                item_variant__condition=condition,
+                item_variant__variant='').order_by('timestamp')
+            if prices:
+                fig.add_trace(go.Scatter(
+                    x=[p.timestamp for p in prices],
+                    y=[p.price for p in prices],
+                    mode='lines',
+                    name=INT_TO_CONDITION[condition],
+                ))
+        if not fig.data:
+            return ''
+        fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=300,
+                          legend=dict(orientation='h', y=-0.6))
+        return fig.to_html(include_plotlyjs=False,
+                           config={'responsive': True, 'displayModeBar': False})
 
-    def get_watchlists(self):
-        """ returns the watchlists this item appears in """
-        # TODO: have item detail view show a paginated feed of watchlists it appears in, sorted by likes
-        return Watchlist.objects.filter(listitemrelation__item=self)
+    def get_top_watchlists(self):
+        """ returns the top 5 watchlists this item appears in """
+        return Watchlist.objects.filter(
+            is_private=False, listitemrelation__item=self) \
+            .distinct() \
+            .annotate(num_likes=Count('like', distinct=True)) \
+            .order_by('-num_likes')[:5]
 
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """
-    # TODO: add image url field
     item = models.ForeignKey(Item, on_delete=models.CASCADE)    # foreignkey to the parent Item
     variant = models.TextField(blank=True)                 # StatTrak, souvenir, slab, etc
     condition = models.IntegerField(null=True, blank=True) # [4, 3, 2, 1, 0] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
     market_hash_name = models.TextField(unique=True)  # the unique market hash name of the item variant
+    image_url = models.TextField(blank=True, default='')   # CDN url of this variant's preview image
 
     def __str__(self):
         """ return a string representation of an ItemVariant """
