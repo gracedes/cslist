@@ -51,3 +51,10 @@ class CreateWatchlistForm(forms.ModelForm):
     class Meta:
         model = Watchlist
         fields = ['name', 'is_private']
+
+class EditWatchlistForm(forms.ModelForm):
+    """ form to edit an existing watchlist """
+    class Meta:
+        model = Watchlist
+        fields = ['name', 'is_private']
+

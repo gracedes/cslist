@@ -6,6 +6,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from .constants import *
+import plotly.graph_objects as go
 
 class Item(models.Model):
     """ represents a single item with a unique name and type """
@@ -45,11 +46,46 @@ class Item(models.Model):
         conditions_string = ''
         special = self.get_possible_variant()
         for condition in INT_TO_CONDITION.keys():
-            if ItemVariant.objects.filter(condition=condition).exists():
+            if ItemVariant.objects.filter(item=self, condition=condition).exists():
                 conditions_string += str(condition)
             if special and ItemVariant.objects.filter(item=self, condition=condition, variant=special).exists():
                 conditions_string += str(condition + 5)
         return conditions_string
+    
+    def get_price_table(self):
+        """ return the latest price for each condition, for normal and special variants """
+        variant = self.get_possible_variant()
+        normal = []
+        special = []
+        if not variant:
+            return [normal, special]
+        for i in range(5):
+            normal.append(PriceEntry.objects.filter(
+                item_variant__item=self, item_variant__condition=i,
+                item_variant__variant='').order_by('-timestamp').first())
+            special.append(PriceEntry.objects.filter(
+                item_variant__item=self, item_variant__condition=i,
+                item_variant__variant=variant).order_by('-timestamp').first())
+        return [normal, special]
+
+    def get_mini_price_graph_html(self):
+        """ return a plotly price-history graph for the top available
+            condition non-special variant, as an HTML fragment """
+        condition = ItemVariant.objects.filter(item=self, variant='').order_by('-condition').values_list('condition', flat=True).first()
+        if condition is None:
+            return ''
+        prices = PriceEntry.objects.filter(item_variant__item=self, item_variant__condition=condition, item_variant__variant='').order_by('timestamp')
+        if not prices:
+            return ''
+        fig = go.Figure(go.Scatter(
+            x=[p.timestamp for p in prices],
+            y=[p.price for p in prices],
+            mode='lines',
+            name=INT_TO_CONDITION[condition],
+        ))
+        fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=200)
+        return fig.to_html(include_plotlyjs=False,
+                           config={'responsive': True, 'displayModeBar': False})
 
     def get_watchlists(self):
         """ returns the watchlists this item appears in """
@@ -61,7 +97,7 @@ class ItemVariant(models.Model):
     # TODO: add image url field
     item = models.ForeignKey(Item, on_delete=models.CASCADE)    # foreignkey to the parent Item
     variant = models.TextField(blank=True)                 # StatTrak, souvenir, slab, etc
-    condition = models.IntegerField(null=True, blank=True) # [0, 1, 2, 3, 4] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
+    condition = models.IntegerField(null=True, blank=True) # [4, 3, 2, 1, 0] = [Factory New, Minimal Wear, Field-Tested, Well-Worn, Battle-Scarred]
     market_hash_name = models.TextField(unique=True)  # the unique market hash name of the item variant
 
     def __str__(self):
@@ -145,11 +181,13 @@ class Watchlist(models.Model):
 class ListItemRelation(models.Model):
     """ a relation between a Watchlist and an Item """
     watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE)
-    item = models.ForeignKey(Item, on_delete=models.CASCADE)
-    unique_together = ('watchlist', 'item') 
+    item = models.ForeignKey(Item, on_delete=models.CASCADE) 
 
     def __str__(self):
         return f'{self.watchlist} contains item {self.item}'
+    
+    class Meta:
+        unique_together = ('watchlist', 'item')
 
 class Like(models.Model):
     """ a like on a watchlist """

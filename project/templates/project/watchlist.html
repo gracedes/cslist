@@ -1,0 +1,153 @@
+<!-- templates/watchlist.html -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Description: displays a watchlist's items, with edit and delete for the owner -->
+
+{% extends 'project/base.html' %}
+
+{% block content %}
+<!-- watchlist header: name, owner, and owner-only buttons -->
+<div id="watchlist-header">
+    <h2>{{ watchlist.name }}</h2>
+    <p>
+        {% if watchlist.is_private %}
+        <span class="list-badge private">Private</span>
+        {% else %}
+        <span class="list-badge public">Public</span>
+        {% endif %}
+    </p>
+    <p>by @{{ watchlist.profile.username }} on {{ watchlist.timestamp|date:"M j, Y" }}</p>
+
+    {% if is_owner %}
+    <!-- the edit button reveals the form below it -->
+    <button type="button" class="nav-btn" id="edit-watchlist-toggle">Edit watchlist</button>
+    <div id="edit-watchlist-form" style="display: none;">
+        <form method="post" action="{% url 'edit_watchlist' watchlist.pk %}">
+            {% csrf_token %}
+            {{ edit_form.name.label_tag }}
+            {{ edit_form.name }}
+            {{ edit_form.name.errors }}
+            <p>{{ edit_form.name.help_text }}</p>
+            {{ edit_form.is_private }}
+            {{ edit_form.is_private.errors }}
+            {{ edit_form.non_field_errors }}
+            <button type="submit">Save changes</button>
+        </form>
+    </div>
+    <form method="post" action="{% url 'delete_watchlist' watchlist.pk %}"
+          onsubmit="return confirm('Delete this watchlist?');">
+        {% csrf_token %}
+        <button type="submit">Delete watchlist</button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- the items, one list_item.html per item -->
+<div id="items">
+    {% for item in items %}
+    {% include 'project/list_item.html' %}
+    {% empty %}
+    <p>No items in this watchlist yet.</p>
+    {% endfor %}
+</div>
+
+{% if is_owner %}
+<!-- add-item search bar with autofill -->
+<form id="add-item-form" class="add-item-search">
+    <input type="text" id="add-item-query" placeholder="Add an item..."
+           autocomplete="off">
+    <div id="add-item-autofill" class="autofill"></div>
+</form>
+<script id="existing-items" type="application/json">
+    [{% for item in items %}{{ item.pk }}{% if not forloop.last %},{% endif %}{% endfor %}]
+</script>
+<script>
+// toggle the edit form when the button is clicked
+document.getElementById('edit-watchlist-toggle').addEventListener('click', function () {
+    var form = document.getElementById('edit-watchlist-form');
+    form.style.display = form.style.display === 'none' ? 'block' : 'none';
+});
+</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if is_owner %}
+<script>
+(function () {
+    var input = document.querySelector('#add-item-query');
+    var dropdown = document.querySelector('#add-item-autofill');
+    var form = document.querySelector('#add-item-form');
+    var existing = JSON.parse(document.querySelector('#existing-items').textContent);
+
+    function csrfToken() {
+        return document.cookie.match(/csrftoken=([^;]+)/)[1];
+    }
+
+    function clearDropdown() {
+        dropdown.innerHTML = '';
+    }
+
+    function addItem(pk) {
+        fetch('{% url "add_item_to_watchlist" watchlist.pk %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrfToken()
+            },
+            body: 'item=' + pk
+        }).then(function (response) { return response.json(); })
+          .then(function (data) {
+              if (data.ok) {
+                  window.location.reload();
+              } else {
+                  alert(data.error);
+              }
+          });
+    }
+
+    function showMatches(items) {
+        clearDropdown();
+        items.forEach(function (item) {
+            if (existing.indexOf(item.pk) !== -1) {
+                return;  // already in the list
+            }
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = item.name;   // just str(item), no list view
+            button.addEventListener('click', function () { addItem(item.pk); });
+            dropdown.appendChild(button);
+        });
+    }
+
+    // fetch suggestions while typing, debounced so we don't fire a
+    // request per keystroke
+    var timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            fetch('{% url "search_items" %}?query=' + encodeURIComponent(input.value))
+                .then(function (response) { return response.json(); })
+                .then(showMatches);
+        }, 200);
+    });
+
+    // submitting the form (enter) adds the first visible suggestion
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var first = dropdown.querySelector('button');
+        if (first) {
+            first.click();
+        }
+    });
+
+    // clicking anywhere outside the form hides the suggestions
+    document.addEventListener('click', function (event) {
+        if (!form.contains(event.target)) {
+            clearDropdown();
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}
+

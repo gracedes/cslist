@@ -7,20 +7,23 @@
     <head>
         <title>CSList</title>
         <link rel="stylesheet" href="{% static 'project.css' %}">
+        <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     </head>
     <body>
         <!-- header -->
         <header>
-            {% if request.user.is_authenticated and request.user.project_profile %}
+            {% if request.user.is_authenticated and request.user.project_profile.exists %}
+            {% with current_profile=request.user.project_profile.first %}
             <!-- authenticated user with a profile -->
             <h1><a href="{% url 'feed' %}">CSList</a></h1>
-            <a href="{% url 'profile' request.user.project_profile.first.pk %}">
-                <img src="{{ request.user.project_profile.first.get_pfp_url }}" alt="profile picture">
+            <a href="{% url 'profile' current_profile.pk %}">
+                <img src="{{ current_profile.get_pfp_url }}" alt="profile picture">
             </a>
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="submit">Logout</button>
             </form>
+            {% endwith %}
             {% else %}
             <h1><a href="{% url 'feed' %}">CSList</a></h1>
             <form method="get" action="{% url 'search' %}">
@@ -41,6 +44,10 @@
             {% endif %}
         </header>
         {% block content %}
+        {% endblock %}
+        
+        <!-- any per-page scripts go just before the body closes -->
+        {% block scripts %}
         {% endblock %}
     </body>
 </html>

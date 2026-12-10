@@ -10,10 +10,14 @@ urlpatterns = [
     # main feed
     path('', views.WatchlistFeed.as_view(), name='feed'),
     # item detail
+    path('item/search/', views.search_items, name='search_items'),
     path('item/<int:pk>/', views.ItemView.as_view(), name='item'),
-    # watchlist detail + creation
-    path('watchlist/<int:pk>/', views.WatchlistView.as_view(), name='watchlist'),
+    # watchlist detail + creation + owner actions
     path('watchlist/new/', views.CreateWatchlistView.as_view(), name='create_watchlist'),
+    path('watchlist/<int:pk>/', views.WatchlistView.as_view(), name='watchlist'),
+    path('watchlist/<int:pk>/add/', views.add_item_to_watchlist, name='add_item_to_watchlist'),
+    path('watchlist/<int:pk>/edit/', views.EditWatchlistView.as_view(), name='edit_watchlist'),
+    path('watchlist/<int:pk>/delete/', views.DeleteWatchlistView.as_view(), name='delete_watchlist'),
     # search
     path('search/', views.SearchView.as_view(), name='search'),
     # profile detail + creation

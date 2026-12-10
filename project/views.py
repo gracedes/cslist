@@ -6,9 +6,11 @@ from django.shortcuts import render
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.db.models import Q
 from django import forms
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
 
 from .models import *
 from .constants import *
@@ -24,16 +26,23 @@ class WatchlistView(ListView):
     context_object_name = 'items'
     paginate_by = 100
 
-    def get_context_data(self, **kwargs):
-        """ get information about the Watchlist """
-        context = super().get_context_data(**kwargs)
-        context['watchlist'] = Watchlist.objects.get(pk=self.kwargs['pk'])
-        context['owner'] = context['watchlist'].profile
-        return context
-    
     def get_queryset(self):
-        """ get the queryset of Items in this Watchlist """
-        return Watchlist.objects.get(pk=self.kwargs['pk']).get_items()
+        """ get the queryset of Items in this watchlist """
+        watchlist = get_object_or_404(Watchlist, pk=self.kwargs['pk'])
+        return watchlist.get_items()
+
+    def get_context_data(self, **kwargs):
+        """ add the watchlist and, for the owner, the edit form and flag """
+        context = super().get_context_data(**kwargs)
+        watchlist = get_object_or_404(Watchlist, pk=self.kwargs['pk'])
+        is_owner = (self.request.user.is_authenticated
+                    and watchlist.profile.user_id == self.request.user.pk)
+        context['watchlist'] = watchlist
+        context['items'] = watchlist.get_items()
+        context['is_owner'] = is_owner
+        if is_owner:
+            context['edit_form'] = EditWatchlistForm(instance=watchlist)
+        return context
 
 class ProfileView(DetailView):
     """ displays a profile's picture, username, and watchlists """
@@ -203,7 +212,6 @@ class EditProfileView(UpdateView):
         """ if someone navigates here directly, send them back to the profile """
         return redirect('profile', pk=self.request.user.profile_id)
 
-
 class CreateWatchlistView(CreateView):
     """ displays the form to create a new watchlist """
     login_required = True
@@ -221,3 +229,62 @@ class CreateWatchlistView(CreateView):
     def get_success_url(self):
         """ return the url to redirect to after form submission success """
         return reverse('watchlist', kwargs={'pk': self.object.pk})
+
+class EditWatchlistView(UpdateView):
+    """ handles the POST from the embedded watchlist edit form """
+    form_class = EditWatchlistForm
+    model = Watchlist
+    login_required = True
+
+    def get_object(self):
+        """ only the owner can edit their watchlist """
+        return get_object_or_404(
+            Watchlist.objects.filter(profile__user=self.request.user),
+            pk=self.kwargs['pk'])
+
+    def get(self, request, *args, **kwargs):
+        """ if someone navigates here directly, send them back to the watchlist """
+        return redirect('watchlist', pk=self.kwargs['pk'])
+
+    def get_success_url(self):
+        """ redirect back to the watchlist page after saving """
+        return reverse('watchlist', kwargs={'pk': self.object.pk})
+
+class DeleteWatchlistView(DeleteView):
+    """ handles deleting the owner's watchlist """
+    model = Watchlist
+    login_required = True
+    success_url = reverse_lazy('home')
+
+    def get_object(self):
+        """ only the owner can delete their watchlist """
+        return get_object_or_404(
+            Watchlist.objects.filter(profile__user=self.request.user),
+            pk=self.kwargs['pk'])
+
+def search_items(request):
+    """
+    return up to 10 item names matching the query, as JSON
+    this is used when adding items to a watchlist
+    """
+    query = request.GET.get('query', '')
+    items = Item.objects.none()
+    if query:
+        items = Item.objects.filter(
+            Q(name__icontains=query) | Q(subtype__icontains=query)).order_by('name')[:10]
+    return JsonResponse([{'pk': i.pk, 'name': str(i)} for i in items], safe=False)
+
+
+def add_item_to_watchlist(request, pk):
+    """ add an item to the owner's watchlist from the search bar; returns JSON """
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': 'Login required.'}, status=403)
+    watchlist = get_object_or_404(
+        Watchlist.objects.filter(profile__user=request.user), pk=pk)
+    item_id = request.POST.get('item')
+    if not item_id or not item_id.isdigit():
+        return JsonResponse({'ok': False, 'error': 'Missing item id.'}, status=400)
+    item = get_object_or_404(Item, pk=int(item_id))
+    created, _ = ListItemRelation.objects.get_or_create(watchlist=watchlist, item=item)
+    return JsonResponse({'ok': True, 'created': created})
+
