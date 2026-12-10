@@ -9,8 +9,9 @@ from django import forms
 from django.urls import reverse, reverse_lazy
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
 
 from .models import *
 from .constants import *
@@ -274,17 +275,32 @@ def search_items(request):
             Q(name__icontains=query) | Q(subtype__icontains=query)).order_by('name')[:10]
     return JsonResponse([{'pk': i.pk, 'name': str(i)} for i in items], safe=False)
 
-
+@login_required
 def add_item_to_watchlist(request, pk):
-    """ add an item to the owner's watchlist from the search bar; returns JSON """
-    if not request.user.is_authenticated:
-        return JsonResponse({'ok': False, 'error': 'Login required.'}, status=403)
+    """ add an item to the owner's watchlist from the search bar, then
+        redirect back to the same page of the watchlist """
     watchlist = get_object_or_404(
         Watchlist.objects.filter(profile__user=request.user), pk=pk)
-    item_id = request.POST.get('item')
-    if not item_id or not item_id.isdigit():
-        return JsonResponse({'ok': False, 'error': 'Missing item id.'}, status=400)
-    item = get_object_or_404(Item, pk=int(item_id))
-    created, _ = ListItemRelation.objects.get_or_create(watchlist=watchlist, item=item)
-    return JsonResponse({'ok': True, 'created': created})
+    item_id = request.POST.get('item', '')
+    if item_id.isdigit():
+        item = get_object_or_404(Item, pk=int(item_id))
+        watchlist.add_item(item)
+    page = request.POST.get('page', '')
+    location = reverse('watchlist', kwargs={'pk': pk})
+    if page.isdigit():
+        location += '?page=' + page
+    return redirect(location)
 
+@login_required
+def remove_item(request, pk, item_pk):
+    """ remove an item from the owner's watchlist, then redirect back
+        to the same page of the watchlist """
+    watchlist = get_object_or_404(
+        Watchlist.objects.filter(profile__user=request.user), pk=pk)
+    item = get_object_or_404(Item, pk=item_pk)
+    watchlist.remove_item(item)
+    page = request.POST.get('page', '')
+    location = reverse('watchlist', kwargs={'pk': pk})
+    if page.isdigit():
+        location += '?page=' + page
+    return redirect(location)

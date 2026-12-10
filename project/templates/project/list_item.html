@@ -41,4 +41,14 @@
         {{ item.get_mini_price_graph_html|safe }}
     </div>
     {% endif %}
+    
+    {% if is_owner %}
+    <form method="post" action="{% url 'remove_item' watchlist.pk item.pk %}"
+          onsubmit="return confirm('Remove this item from the list?');">
+        {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page_obj.number }}">
+        <button type="submit" class="remove-item-btn"
+                title="Remove from list">&times;</button>
+    </form>
+    {% endif %}
 </div>

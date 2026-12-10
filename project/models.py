@@ -177,6 +177,14 @@ class Watchlist(models.Model):
     def get_comments(self):
         """ get comments on this watchlist """
         return Comment.objects.filter(watchlist=self)
+    
+    def add_item(self, item):
+        """ add an item to this watchlist if it isn't already in it """
+        ListItemRelation.objects.get_or_create(watchlist=self, item=item)
+    
+    def remove_item(self, item):
+        """ remove an item from this watchlist, touching nothing else """
+        ListItemRelation.objects.filter(watchlist=self, item=item).delete()
 
 class ListItemRelation(models.Model):
     """ a relation between a Watchlist and an Item """

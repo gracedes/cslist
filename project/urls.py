@@ -16,6 +16,7 @@ urlpatterns = [
     path('watchlist/new/', views.CreateWatchlistView.as_view(), name='create_watchlist'),
     path('watchlist/<int:pk>/', views.WatchlistView.as_view(), name='watchlist'),
     path('watchlist/<int:pk>/add/', views.add_item_to_watchlist, name='add_item_to_watchlist'),
+    path('watchlist/<int:pk>/item/<int:item_pk>/remove/', views.remove_item, name='remove_item'),
     path('watchlist/<int:pk>/edit/', views.EditWatchlistView.as_view(), name='edit_watchlist'),
     path('watchlist/<int:pk>/delete/', views.DeleteWatchlistView.as_view(), name='delete_watchlist'),
     # search
