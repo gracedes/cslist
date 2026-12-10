@@ -271,16 +271,15 @@ class DeleteWatchlistView(DeleteView):
             pk=self.kwargs['pk'])
 
 def search_items(request):
-    """
-    return up to 10 item names matching the query, as JSON
-    this is used when adding items to a watchlist
-    """
-    query = request.GET.get('query', '')
-    items = Item.objects.none()
-    if query:
-        items = Item.objects.filter(
-            Q(name__icontains=query) | Q(subtype__icontains=query)).order_by('name')[:10]
-    return JsonResponse([{'pk': i.pk, 'name': str(i)} for i in items], safe=False)
+    """ return up to 10 items whose name or subtype matches every term """
+    terms = request.GET.get('query', '').split()
+    items = Item.objects.all()
+    for term in terms:
+        items = items.filter(
+            Q(name__icontains=term) | Q(subtype__icontains=term))
+    return JsonResponse(
+        [{'pk': i.pk, 'name': f'{i.subtype} | {i.name}'} for i in
+         items.order_by('name')[:10]], safe=False)
 
 @login_required
 def add_item_to_watchlist(request, pk):
