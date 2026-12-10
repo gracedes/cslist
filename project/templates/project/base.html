@@ -23,7 +23,7 @@
                 <h1><a href="{% url 'feed' %}">CSList</a></h1>
 
                 <!-- global item search, visible to everyone -->
-                <div class="nav-search">
+                                <div class="nav-search">
                     <form method="get" action="{% url 'search' %}" id="global-search-form">
                         <input type="text" id="global-search-query" name="query"
                             placeholder="Search items..."
@@ -31,6 +31,11 @@
                             {% if request.GET.query %}value="{{ request.GET.query }}"{% endif %}>
                         <div id="global-search-autofill" class="autofill"></div>
                     </form>
+                    {% if request.user.project_profile.exists %}
+                    <a class="header-link header-link-cta" href="{% url 'create_watchlist' %}">
+                        Create watchlist
+                    </a>
+                    {% endif %}
                 </div>
 
                 {% if request.user.is_authenticated and request.user.project_profile.exists %}
