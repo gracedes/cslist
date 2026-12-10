@@ -6,15 +6,19 @@
 
 {% block content %}
 <!-- profile header: square picture and username -->
-<div id="profile-header">
+<section id="profile-header" class="card card-featured">
     <img class="profile-picture-square"
          alt="{{ profile.username }}'s profile picture"
          src="{{ profile.get_pfp_url }}"/>
     <h2>@{{ profile.username }}</h2>
+    <p class="profile-meta">Member since {{ profile.join_date|date:"F Y" }}</p>
 
     {% if is_owner %}
     <!-- the edit button reveals the form below it -->
-    <button type="button" class="nav-btn" id="edit-profile-toggle">Edit profile</button>
+    <div class="profile-actions">
+        <button type="button" class="nav-btn" id="edit-profile-toggle">Edit profile</button>
+        <a class="btn-primary" href="{% url 'create_watchlist' %}">Create watchlist</a>
+    </div>
     <div id="edit-profile-form" style="display: none;">
         <form method="post" action="{% url 'edit_profile' profile.pk %}"
               enctype="multipart/form-data">
@@ -22,24 +26,25 @@
             {{ edit_form.username.label_tag }}
             {{ edit_form.username }}
             {{ edit_form.username.errors }}
-            <p>{{ edit_form.username.help_text }}</p>
+            <p class="helptext">{{ edit_form.username.help_text }}</p>
             {{ edit_form.profile_picture.label_tag }}
             {{ edit_form.profile_picture }}
             {{ edit_form.profile_picture.errors }}
             {{ edit_form.non_field_errors }}
-            <button type="submit">Save changes</button>
+            <div class="profile-actions">
+                <button type="submit" class="btn-primary">Save changes</button>
+            </div>
         </form>
     </div>
-    <a class="nav-btn" href="{% url 'create_watchlist' %}">Create watchlist</a>
     {% endif %}
-</div>
+</section>
 
 <!-- feed of the profile's watchlists, newest first -->
-<div id="watchlists">
+<div id="watchlists" class="card-grid">
     {% for watchlist in watchlists %}
     {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No public watchlists contain this item yet.</p>
+    <p class="empty-state">No watchlists yet. Create your first one above.</p>
     {% endfor %}
 </div>
 

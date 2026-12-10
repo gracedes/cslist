@@ -1,50 +1,43 @@
-<!-- templates/list_item.html -->
+<!-- templates/project/list_item.html -->
 <!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
-<!-- Description: template for a row in a watchlist: name, 10 prices, mini graph -->
+<!-- Description: template for a list row: thumbnail, name, mini graph,
+   and a 2-row price strip, all on one line -->
 
 <div class="list-item">
     {% if item.get_image_url %}
     <img src="{{ item.get_image_url }}" alt="{{ item }}" class="item-thumbnail">
     {% endif %}
-    <a class="item-name" href="{% url 'item' item.pk %}">{{ item }}</a>
+    <a class="item-name" href="{% url 'item' item.pk %}" title="{{ item }}">{{ item }}</a>
 
     {% with table=item.get_price_table %}
     {% with normal=table.0 special=table.1 variant=item.get_possible_variant %}
-    <!-- 5 conditions x 2 variants grid of prices -->
-    <div class="price-grid">
-        <!-- header row -->
-        <div class="price-cell price-header"></div>
-        <div class="price-cell price-header">Normal</div>
-        <div class="price-cell price-header">
-            {% if variant %}{{ variant }}{% endif %}
-        </div>
-        <!-- 4 (Factory New) first, down to 0 (Other) -->
-        <div class="price-cell price-label">Factory New</div>
-        <div class="price-cell">{% if normal.4 %}${{ normal.4.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell">{% if special.4 %}${{ special.4.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell price-label">Well-Used</div>
-        <div class="price-cell">{% if normal.3 %}${{ normal.3.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell">{% if special.3 %}${{ special.3.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell price-label">Field-Tested</div>
-        <div class="price-cell">{% if normal.2 %}${{ normal.2.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell">{% if special.2 %}${{ special.2.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell price-label">Battle-Scarred</div>
-        <div class="price-cell">{% if normal.1 %}${{ normal.1.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell">{% if special.1 %}${{ special.1.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell price-label">Other</div>
-        <div class="price-cell">{% if normal.0 %}${{ normal.0.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
-        <div class="price-cell">{% if special.0 %}${{ special.0.price|floatformat:2 }}{% else %}N/A{% endif %}</div>
+
+    <!-- mini price-history graph of the top available condition -->
+    {% if item.get_mini_price_graph_html %}
+    <div class="price-graph">{{ item.get_mini_price_graph_html|safe }}</div>
+    {% endif %}
+
+    <!-- 2-row price strip: row 1 normal, row 2 special variant.
+         columns left to right: BS | WW | FT | MW | FN
+         (condition ints 0, 1, 2, 3, 4) -->
+    <div class="price-strip
+        {% if variant %}{% if 'stattrak' in variant|lower %}has-stattrak{% else %}has-souvenir{% endif %}{% endif %}">
+        <!-- normal row -->
+        <span class="price-cell" title="Battle-Scarred">{% if normal.0 %}{{ normal.0.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Well-Worn">{% if normal.1 %}{{ normal.1.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Field-Tested">{% if normal.2 %}{{ normal.2.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Minimal Wear">{% if normal.3 %}{{ normal.3.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Factory New">{% if normal.4 %}{{ normal.4.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <!-- special row -->
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Battle-Scarred">{% if special.0 %}{{ special.0.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Well-Worn">{% if special.1 %}{{ special.1.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Field-Tested">{% if special.2 %}{{ special.2.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Minimal Wear">{% if special.3 %}{{ special.3.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Factory New">{% if special.4 %}{{ special.4.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
     </div>
     {% endwith %}
     {% endwith %}
 
-    <!-- plotly graph of the top available non-special variant's price history -->
-    {% if item.get_mini_price_graph_html %}
-    <div class="price-graph">
-        {{ item.get_mini_price_graph_html|safe }}
-    </div>
-    {% endif %}
-    
     {% if is_owner %}
     <form method="post" action="{% url 'remove_item' watchlist.pk item.pk %}"
           onsubmit="return confirm('Remove this item from the list?');">

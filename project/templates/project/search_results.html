@@ -12,16 +12,16 @@
     {% for item in items %}
     {% include 'project/list_item.html' %}
     {% empty %}
-    <p>No items found.</p>
+    <p class="empty-state">No items found.</p>
     {% endfor %}
 </div>
 
 <h2>Watchlists</h2>
-<div id="watchlists">
+<div id="watchlists" class="card-grid">
     {% for watchlist in watchlists %}
     {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No public watchlists contain this item yet.</p>
+    <p class="empty-state">No public watchlists found.</p>
     {% endfor %}
 </div>
 {% endblock %}

@@ -1,36 +1,44 @@
 <!-- templates/create_profile.html -->
-<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
+<!-- Author: Grace Desrochers (gracedes@bu.edu), 12/10/2026 -->
 <!-- Description: displays the form to create a new user and profile -->
 
 {% extends 'project/base.html' %}
 
 {% block content %}
-<h2>Create an account</h2>
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    <h3>Profile</h3>
-    <!-- username, which is also used to create the account -->
-    {{ form.username.label_tag }}
-    {{ form.username }}
-    {{ form.username.errors }}
-    <p>{{ form.username.help_text }}</p>
-    <!-- optional profile picture -->
-    {{ form.profile_picture.label_tag }}
-    {{ form.profile_picture }}
-    {{ form.profile_picture.errors }}
-    {{ form.non_field_errors }}
+<div class="form-card card">
+    <h2>Create an account</h2>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-section">
+            <h3>Profile</h3>
+            <!-- username, which is also used to create the account -->
+            {{ form.username.label_tag }}
+            {{ form.username }}
+            {{ form.username.errors }}
+            <p class="helptext">{{ form.username.help_text }}</p>
+            <!-- optional profile picture -->
+            {{ form.profile_picture.label_tag }}
+            {{ form.profile_picture }}
+            {{ form.profile_picture.errors }}
+            {{ form.non_field_errors }}
+        </div>
 
-    <h3>Password</h3>
-    <!-- the password fields come from the separate user creation form -->
-    {{ user_form.password1.label_tag }}
-    {{ user_form.password1 }}
-    {{ user_form.password1.errors }}
-    <p>{{ user_form.password1.help_text }}</p>
-    {{ user_form.password2.label_tag }}
-    {{ user_form.password2 }}
-    {{ user_form.password2.errors }}
-    {{ user_form.password2.help_text }}
+        <div class="form-section">
+            <h3>Password</h3>
+            <!-- the password fields come from the separate user creation form -->
+            {{ user_form.password1.label_tag }}
+            {{ user_form.password1 }}
+            {{ user_form.password1.errors }}
+            <p class="helptext">{{ user_form.password1.help_text }}</p>
+            {{ user_form.password2.label_tag }}
+            {{ user_form.password2 }}
+            {{ user_form.password2.errors }}
+            <p class="helptext">{{ user_form.password2.help_text }}</p>
+        </div>
 
-    <button type="submit">Create account</button>
-</form>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Create account</button>
+        </div>
+    </form>
+</div>
 {% endblock %}

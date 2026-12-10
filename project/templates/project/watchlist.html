@@ -1,109 +1,126 @@
 <!-- templates/watchlist.html -->
 <!-- Author: Grace Desrochers (gracedes@bu.edu), 12/9/2026 -->
-<!-- Description: displays a watchlist's items, with edit and delete for the owner -->
+<!-- Description: displays a watchlist's items, with edit and delete
+   for the owner, and comments for any profiled user -->
 
 {% extends 'project/base.html' %}
 
 {% block content %}
-<!-- watchlist header: name, owner, and owner-only buttons -->
-<div id="watchlist-header">
-    <h2>{{ watchlist.name }}</h2>
-    <p>
-        {% if watchlist.is_private %}
-        <span class="list-badge private">Private</span>
-        {% else %}
-        <span class="list-badge public">Public</span>
+<!-- watchlist header: name, visibility badge, owner, like button,
+     and owner-only edit/delete/add controls on one row -->
+<section id="watchlist-header" class="card card-featured">
+    <div class="watchlist-header-top">
+        <div class="watchlist-header-text">
+            <h2>{{ watchlist.name }}</h2>
+            <p class="watchlist-meta">
+                {% if watchlist.is_private %}
+                <span class="list-badge private">Private</span>
+                {% else %}
+                <span class="list-badge public">Public</span>
+                {% endif %}
+                <span>
+                    by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
+                    on <time datetime="{{ watchlist.timestamp|date:'Y-m-d' }}">{{ watchlist.timestamp|date:"M j, Y" }}</time>
+                </span>
+            </p>
+        </div>
+        {% if current_profile %}
+        <form method="post" action="{% url 'toggle_like' watchlist.pk %}"
+              class="like-form">
+            {% csrf_token %}
+            <input type="hidden" name="page" value="{{ page_obj.number }}">
+            <button type="submit"
+                    class="like-btn {% if has_liked %}liked{% endif %}">
+                {% if has_liked %}&#9829;{% else %}&#9825;{% endif %}
+                {{ watchlist.get_num_likes }}
+            </button>
+        </form>
         {% endif %}
-    </p>
-    <p>by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
-       on {{ watchlist.timestamp|date:"M j, Y" }}</p>
-    {% if current_profile %}
-    <form method="post" action="{% url 'toggle_like' watchlist.pk %}"
-          class="like-form">
-        {% csrf_token %}
-        <input type="hidden" name="page" value="{{ page_obj.number }}">
-        <button type="submit"
-                class="like-btn {% if has_liked %}liked{% endif %}">
-            {% if has_liked %}&#9829;{% else %}&#9825;{% endif %}
-            {{ watchlist.get_num_likes }}
-        </button>
-    </form>
-    {% endif %}
+    </div>
 
     {% if is_owner %}
-    <!-- the edit button reveals the form below it -->
-    <button type="button" class="nav-btn" id="edit-watchlist-toggle">Edit watchlist</button>
-    <div id="edit-watchlist-form" style="display: none;">
-        <form method="post" action="{% url 'edit_watchlist' watchlist.pk %}">
+    <div class="watchlist-actions">
+        <!-- the edit button reveals the form below it -->
+        <button type="button" class="nav-btn" id="edit-watchlist-toggle">Edit watchlist</button>
+        <form method="post" action="{% url 'delete_watchlist' watchlist.pk %}"
+              class="delete-form"
+              onsubmit="return confirm('Delete this watchlist?');">
             {% csrf_token %}
-            {{ edit_form.name.label_tag }}
-            {{ edit_form.name }}
-            {{ edit_form.name.errors }}
-            <p>{{ edit_form.name.help_text }}</p>
-            {{ edit_form.is_private }}
-            {{ edit_form.is_private.errors }}
-            {{ edit_form.non_field_errors }}
-            <button type="submit">Save changes</button>
+            <button type="submit" class="btn-danger">Delete watchlist</button>
         </form>
-    </div>
-    <form method="post" action="{% url 'delete_watchlist' watchlist.pk %}"
-          onsubmit="return confirm('Delete this watchlist?');">
-        {% csrf_token %}
-        <button type="submit">Delete watchlist</button>
-    </form>
-    {% endif %}
-</div>
 
-{% if is_owner %}
-<!-- add-item search bar with autofill -->
-<form id="add-item-form" class="add-item-search">
-    <input type="text" id="add-item-query" placeholder="Add an item..."
-           autocomplete="off">
-    <div id="add-item-autofill" class="autofill"></div>
-</form>
-<!-- real form that carries the selected item to the server;
-     it is a sibling of the search form, not nested inside it -->
-<form id="add-item-submit" method="post"
-      action="{% url 'add_item_to_watchlist' watchlist.pk %}">
-    {% csrf_token %}
-    <input type="hidden" name="item" id="add-item-pk">
-    <input type="hidden" name="page" value="{{ page_obj.number }}">
-</form>
-{% endif %}
+        <!-- add-item search bar with autofill, pinned right on the same row.
+             the hidden submit form is a sibling, not nested inside it -->
+        <form id="add-item-form" class="add-item-search">
+            <input type="text" id="add-item-query" placeholder="Add an item..."
+                   autocomplete="off">
+            <div id="add-item-autofill" class="autofill"></div>
+        </form>
+        <form id="add-item-submit" method="post"
+              action="{% url 'add_item_to_watchlist' watchlist.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="item" id="add-item-pk">
+            <input type="hidden" name="page" value="{{ page_obj.number }}">
+        </form>
+
+        <!-- stays inline display:none so the toggle script below keeps working -->
+        <div id="edit-watchlist-form" style="display: none;">
+            <form method="post" action="{% url 'edit_watchlist' watchlist.pk %}">
+                {% csrf_token %}
+                {{ edit_form.name.label_tag }}
+                {{ edit_form.name }}
+                {{ edit_form.name.errors }}
+                <p class="helptext">{{ edit_form.name.help_text }}</p>
+                {{ edit_form.is_private }}
+                {{ edit_form.is_private.errors }}
+                {{ edit_form.non_field_errors }}
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</section>
 
 <!-- the items, one list_item.html per item -->
 <div id="items">
     {% for item in items %}
     {% include 'project/list_item.html' %}
     {% empty %}
-    <p>No items in this watchlist yet.</p>
+    <p class="empty-state">No items in this watchlist yet.</p>
     {% endfor %}
 </div>
 
 <!-- comments: any logged-in user with a profile -->
-<div id="comments">
+<section id="comments">
     <h3>Comments</h3>
     {% if current_profile %}
-    <form method="post" action="{% url 'post_comment' watchlist.pk %}" class="comment-form">
+    <form method="post" action="{% url 'post_comment' watchlist.pk %}"
+          class="comment-form card">
         {% csrf_token %}
         <input type="hidden" name="page" value="{{ page_obj.number }}">
         <textarea name="text" rows="3" placeholder="Leave a comment..."
                   required></textarea>
-        <button type="submit">Post comment</button>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Post comment</button>
+        </div>
     </form>
     {% endif %}
-    {% for comment in comments %}
-    <div class="comment">
-        <p class="comment-meta">
-            <a href="{% url 'profile' comment.profile.pk %}">@{{ comment.profile.username }}</a>
-            on {{ comment.timestamp|date:"M j, Y, H:i" }}
-        </p>
-        <p class="comment-text">{{ comment.text }}</p>
+    <div class="card comments-list">
+        {% for comment in comments %}
+        <div class="comment">
+            <p class="comment-meta">
+                <a href="{% url 'profile' comment.profile.pk %}">@{{ comment.profile.username }}</a>
+                on <time datetime="{{ comment.timestamp|date:'Y-m-d H:i' }}">{{ comment.timestamp|date:"M j, Y, H:i" }}</time>
+            </p>
+            <p class="comment-text">{{ comment.text }}</p>
+        </div>
+        {% empty %}
+        <p class="empty-state">No comments yet.</p>
+        {% endfor %}
     </div>
-    {% empty %}
-    <p>No comments yet.</p>
-    {% endfor %}
-</div>
+</section>
 
 <script id="existing-items" type="application/json">
     [{% for item in items %}{{ item.pk }}{% if not forloop.last %},{% endif %}{% endfor %}]
@@ -128,10 +145,6 @@ document.getElementById('edit-watchlist-toggle').addEventListener('click', funct
     var dropdown = document.querySelector('#add-item-autofill');
     var form = document.querySelector('#add-item-form');
     var existing = JSON.parse(document.querySelector('#existing-items').textContent);
-
-    function csrfToken() {
-        return document.cookie.match(/csrftoken=([^;]+)/)[1];
-    }
 
     function clearDropdown() {
         dropdown.innerHTML = '';
@@ -188,4 +201,3 @@ document.getElementById('edit-watchlist-toggle').addEventListener('click', funct
 </script>
 {% endif %}
 {% endblock %}
-

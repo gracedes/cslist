@@ -75,26 +75,74 @@ class Item(models.Model):
             for i in range(5)]
         return [normal_price, special_price]
 
-
     def get_mini_price_graph_html(self):
         """ return a plotly price-history graph for the top available
-            condition non-special variant, as an HTML fragment """
+            condition non-special variant, as an HTML fragment.
+            The y-axis is pinned to the data range with padding, so
+            small price movements are visible instead of looking flat. """
         condition = ItemVariant.objects.filter(item=self, variant='').order_by('-condition').values_list('condition', flat=True).first()
         if condition is None:
             return ''
-        prices = PriceEntry.objects.filter(item_variant__item=self, item_variant__condition=condition, item_variant__variant='').order_by('timestamp')
+        prices = list(PriceEntry.objects.filter(item_variant__item=self, item_variant__condition=condition, item_variant__variant='').order_by('timestamp'))
         if not prices:
             return ''
+        values = [p.price for p in prices]
+        low, high = min(values), max(values)
+        if high == low:
+            # flat line: give it a fixed sliver of room so it's not a
+            # degenerate zero-height axis
+            pad = abs(low) * 0.05 or 1
+        else:
+            pad = (high - low) * 0.12
+        yrange = [low - pad, high + pad]
+        
+        # trend color: green when the newest price is above the one
+        # before it, red for flat or down. With only one price there
+        # is no trend to judge, so keep the neutral condition color.
+        if len(values) >= 2 and values[-1] > values[-2]:
+            color = UP_COLOR
+        elif len(values) >= 2:
+            color = DOWN_COLOR
+        else:
+            color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
+
         fig = go.Figure(go.Scatter(
             x=[p.timestamp for p in prices],
             y=[p.price for p in prices],
             mode='lines',
             name=INT_TO_CONDITION[condition],
+            line=dict(color=color, width=1.8),
+            fill='tozeroy',
+            fillcolor=_hex_to_rgba(color, 0.14),  # soft area glow under the line
+            hovertemplate='$%{y:,.2f}<extra></extra>',
         ))
-        fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=200)
+        fig.update_layout(
+            template='plotly_dark',
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',       # transparent: sits on the card
+            font=PLOTLY_FONT,
+            margin=dict(l=0, r=0, t=2, b=0),
+            height=92,
+            showlegend=False,
+            xaxis=dict(
+                showgrid=False, showline=False, showticklabels=False,
+                zeroline=False, hoverformat='%b %d, %Y',
+            ),
+            yaxis=dict(
+                showgrid=False, showline=False, showticklabels=False,
+                zeroline=False,
+                range=yrange,          # pinned to the data, padded
+                fixedrange=True,       # keeps the padding; no panning
+            ),
+            hovermode='x',
+            hoverlabel=dict(bgcolor='#101a2e', bordercolor=color,
+                            font=dict(family='Inter, sans-serif', size=11,
+                                      color='#f4f8ff')),
+        )
         return fig.to_html(include_plotlyjs=False,
-                           config={'responsive': True, 'displayModeBar': False})
-    
+                           config={'responsive': True, 'displayModeBar': False,
+                                   'displaylogo': False})
+
     def get_full_price_graph_html(self):
         """ return a plotly price-history graph of every available
             condition on the normal variant, overlaid, as an HTML fragment """
@@ -105,18 +153,51 @@ class Item(models.Model):
                 item_variant__condition=condition,
                 item_variant__variant='').order_by('timestamp')
             if prices:
+                color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
                 fig.add_trace(go.Scatter(
                     x=[p.timestamp for p in prices],
                     y=[p.price for p in prices],
                     mode='lines',
                     name=INT_TO_CONDITION[condition],
+                    line=dict(color=color, width=1.6),
                 ))
         if not fig.data:
             return ''
-        fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=300,
-                          legend=dict(orientation='h', y=-0.6))
+        fig.update_layout(
+            template='plotly_dark',
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',       # transparent: sits on the card
+            font=PLOTLY_FONT,
+            margin=dict(l=58, r=16, t=38, b=28),
+            height=340,
+            showlegend=True,
+            legend=dict(
+                orientation='h', xanchor='left', x=0, yanchor='bottom', y=1.0,
+                bgcolor='rgba(0,0,0,0)',
+                font=dict(family='Inter, sans-serif', size=11, color='#8b9dc4'),
+            ),
+            xaxis=dict(
+                showgrid=False, showline=False, zeroline=False,
+                tickcolor='rgba(0,0,0,0)', hoverformat='%b %d, %Y',
+            ),
+            yaxis=dict(
+                showgrid=True,
+                gridcolor='rgba(141, 175, 255, 0.08)',   # faint horizontal grid only
+                showline=False, zeroline=False,
+                tickprefix='$', tickformat=',.2f',
+                tickfont=dict(family='JetBrains Mono, monospace', size=10),
+                fixedrange=True,
+            ),
+            hovermode='x unified',
+            hoverlabel=dict(bgcolor='#101a2e',
+                            bordercolor='rgba(141, 175, 255, 0.25)',
+                            font=dict(family='Inter, sans-serif', size=12,
+                                      color='#f4f8ff'),
+                            namelength=14),
+        )
         return fig.to_html(include_plotlyjs=False,
-                           config={'responsive': True, 'displayModeBar': False})
+                           config={'responsive': True, 'displayModeBar': False,
+                                   'displaylogo': False})
 
     def get_top_watchlists(self):
         """ returns the top 5 watchlists this item appears in """
@@ -125,6 +206,12 @@ class Item(models.Model):
             .distinct() \
             .annotate(num_likes=Count('like', distinct=True)) \
             .order_by('-num_likes')[:5]
+
+def _hex_to_rgba(hex_color, alpha):
+    """ convert a #rrggbb color to an rgba() string with the given alpha """
+    h = hex_color.lstrip('#')
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f'rgba({r}, {g}, {b}, {alpha})'
 
 class ItemVariant(models.Model):
     """ represents a single item in a single variant and condition """

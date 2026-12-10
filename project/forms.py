@@ -47,7 +47,12 @@ class EditProfileForm(forms.ModelForm):
 
 
 class CreateWatchlistForm(forms.ModelForm):
-    """ form to create a new watchlist """
+    name = forms.CharField(
+        label='Name',
+        max_length=100,
+        widget=forms.TextInput(),   # forces a single-line input
+    )
+
     class Meta:
         model = Watchlist
         fields = ['name', 'is_private']

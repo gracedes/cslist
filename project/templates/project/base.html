@@ -3,55 +3,70 @@
 <!-- Description: base template for the CSList app -->
 
 {% load static %}
-<html>
+<!DOCTYPE html>
+<html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>CSList</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+              rel="stylesheet">
         <link rel="stylesheet" href="{% static 'project.css' %}">
         <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     </head>
     <body>
         <!-- header -->
-        <header>
-            <!-- global item search, visible to everyone -->
-            <div class="nav-search">
-                <form method="get" action="{% url 'search' %}" id="global-search-form">
-                    <input type="text" id="global-search-query" name="query"
-                        placeholder="Search items..."
-                        autocomplete="off"
-                        {% if request.GET.query %}value="{{ request.GET.query }}"{% endif %}>
-                    <div id="global-search-autofill" class="autofill"></div>
-                </form>
+        <header class="site-header">
+            <div class="site-header-inner">
+                <h1><a href="{% url 'feed' %}">CSList</a></h1>
+
+                <!-- global item search, visible to everyone -->
+                <div class="nav-search">
+                    <form method="get" action="{% url 'search' %}" id="global-search-form">
+                        <input type="text" id="global-search-query" name="query"
+                            placeholder="Search items..."
+                            autocomplete="off"
+                            {% if request.GET.query %}value="{{ request.GET.query }}"{% endif %}>
+                        <div id="global-search-autofill" class="autofill"></div>
+                    </form>
+                </div>
+
+                {% if request.user.is_authenticated and request.user.project_profile.exists %}
+                {% with current_profile=request.user.project_profile.first %}
+                <div class="nav-user">
+                    <a href="{% url 'profile' current_profile.pk %}">
+                        <img class="avatar" src="{{ current_profile.get_pfp_url }}" alt="profile picture">
+                    </a>
+                    <form method="post" action="{% url 'logout' %}" class="nav-form">
+                        {% csrf_token %}
+                        <button type="submit" class="header-link">Logout</button>
+                    </form>
+                </div>
+                {% endwith %}
+                {% else %}
+                {% if request.user.is_authenticated %}
+                <div class="nav-user">
+                    <p>{{ request.user }}</p>
+                    <form method="post" action="{% url 'logout' %}" class="nav-form">
+                        {% csrf_token %}
+                        <button type="submit" class="header-link">Logout</button>
+                    </form>
+                </div>
+                {% else %}
+                <a class="header-link" href="{% url 'login' %}">Login</a>
+                <a class="header-link header-link-cta" href="{% url 'create_profile' %}">Create account</a>
+                {% endif %}
+                {% endif %}
             </div>
-            {% if request.user.is_authenticated and request.user.project_profile.exists %}
-            {% with current_profile=request.user.project_profile.first %}
-            <!-- authenticated user with a profile -->
-            <h1><a href="{% url 'feed' %}">CSList</a></h1>
-            <a href="{% url 'profile' current_profile.pk %}">
-                <img src="{{ current_profile.get_pfp_url }}" alt="profile picture">
-            </a>
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Logout</button>
-            </form>
-            {% endwith %}
-            {% else %}
-            <h1><a href="{% url 'feed' %}">CSList</a></h1>
-            {% if request.user.is_authenticated %}
-            <p>user: {{ request.user }}</p>
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Logout</button>
-            </form>
-            {% else %}
-            <p></p>
-            <a href="{% url 'login' %}">Login</a>
-            <a href="{% url 'create_profile' %}">Create account</a>
-            {% endif %}
-            {% endif %}
         </header>
-        {% block content %}
-        {% endblock %}
-        
+
+        <main class="page">
+            {% block content %}
+            {% endblock %}
+        </main>
+
         <script>
         // global item search bar: first-10 preview, each match links to its
         // item page; enter follows the top match, or the results page if none

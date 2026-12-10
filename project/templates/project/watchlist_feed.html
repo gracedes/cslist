@@ -7,11 +7,11 @@
 {% block content %}
 <h2>Home</h2>
 <!-- scriptlet loop to display previews of public watchlists -->
-<div id="watchlists">
+<div id="watchlists" class="card-grid">
     {% for watchlist in watchlists %}
     {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No public watchlists contain this item yet.</p>
+    <p class="empty-state">No public watchlists yet.</p>
     {% endfor %}
 </div>
 <!-- simple prev/next pagination, since the feed is paginated at 30 -->
