@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from .constants import *
 import plotly.graph_objects as go
 from django.db.models import Count
+from datetime import timedelta
 
 class Item(models.Model):
     """ represents a single item with a unique name and type """
@@ -87,6 +88,9 @@ class Item(models.Model):
         if not prices:
             return ''
         values = [p.price for p in prices]
+        xs = [p.timestamp for p in prices]
+        span = (xs[-1] - xs[0]).total_seconds()
+        xpad = timedelta(seconds=span * 0.02) if span else timedelta(days=1)
         low, high = min(values), max(values)
         if high == low:
             # flat line: give it a fixed sliver of room so it's not a
@@ -96,13 +100,17 @@ class Item(models.Model):
             pad = (high - low) * 0.12
         yrange = [low - pad, high + pad]
         
-        # trend color: green when the newest price is above the one
-        # before it, red for flat or down. With only one price there
-        # is no trend to judge, so keep the neutral condition color.
-        if len(values) >= 2 and values[-1] > values[-2]:
-            color = UP_COLOR
-        elif len(values) >= 2:
-            color = DOWN_COLOR
+        # trend color: green when the net move of the visible line is
+        # up (latest price vs the first), red when down, and the
+        # neutral condition hue for no net change or a single price
+        if len(values) >= 2:
+            delta = values[-1] - values[0]
+            if delta > 0:
+                color = UP_COLOR
+            elif delta < 0:
+                color = DOWN_COLOR
+            else:
+                color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
         else:
             color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
 
@@ -127,6 +135,8 @@ class Item(models.Model):
             xaxis=dict(
                 showgrid=False, showline=False, showticklabels=False,
                 zeroline=False, hoverformat='%b %d, %Y',
+                range=[xs[0] - xpad, xs[-1] + xpad],
+                fixedrange=True,
             ),
             yaxis=dict(
                 showgrid=False, showline=False, showticklabels=False,
