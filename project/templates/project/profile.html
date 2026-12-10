@@ -37,11 +37,9 @@
 <!-- feed of the profile's watchlists, newest first -->
 <div id="watchlists">
     {% for watchlist in watchlists %}
-    <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">
-        <p>{{ watchlist.name }}</p>
-    </a>
+    {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No watchlists yet.</p>
+    <p>No public watchlists contain this item yet.</p>
     {% endfor %}
 </div>
 

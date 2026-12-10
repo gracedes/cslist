@@ -9,11 +9,9 @@
 <!-- scriptlet loop to display previews of public watchlists -->
 <div id="watchlists">
     {% for watchlist in watchlists %}
-    <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">
-        <p>{{ watchlist.name }} by @{{ watchlist.profile.username }}</p>
-    </a>
+    {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No public watchlists yet.</p>
+    <p>No public watchlists contain this item yet.</p>
     {% endfor %}
 </div>
 <!-- simple prev/next pagination, since the feed is paginated at 30 -->

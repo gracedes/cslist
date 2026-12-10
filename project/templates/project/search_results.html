@@ -19,12 +19,9 @@
 <h2>Watchlists</h2>
 <div id="watchlists">
     {% for watchlist in watchlists %}
-    <p>
-        <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">{{ watchlist.name }}</a>
-        by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
-    </p>
+    {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
-    <p>No watchlists found.</p>
+    <p>No public watchlists contain this item yet.</p>
     {% endfor %}
 </div>
 {% endblock %}

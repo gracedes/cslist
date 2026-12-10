@@ -219,6 +219,18 @@ class Watchlist(models.Model):
     def remove_item(self, item):
         """ remove an item from this watchlist, touching nothing else """
         ListItemRelation.objects.filter(watchlist=self, item=item).delete()
+    
+    def get_preview_images(self):
+        """ return the image urls of the first items in this watchlist
+            (up to 4), skipping items that have no image """
+        relations = self.listitemrelation_set.select_related('item') \
+                                             .order_by('pk')[:4]
+        images = []
+        for relation in relations:
+            image = relation.item.get_image_url
+            if image:
+                images.append(image)
+        return images
 
 class ListItemRelation(models.Model):
     """ a relation between a Watchlist and an Item """

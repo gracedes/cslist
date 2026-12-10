@@ -36,10 +36,6 @@
             {% endwith %}
             {% else %}
             <h1><a href="{% url 'feed' %}">CSList</a></h1>
-            <form method="get" action="{% url 'search' %}">
-                <input type="text" name="query" placeholder="Search items or lists...">
-                <button type="submit">Search</button>
-            </form>
             {% if request.user.is_authenticated %}
             <p>user: {{ request.user }}</p>
             <form method="post" action="{% url 'logout' %}">

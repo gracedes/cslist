@@ -54,10 +54,7 @@
 <div id="top-watchlists">
     <h3>Top watchlists for this item</h3>
     {% for watchlist in top_watchlists %}
-    <p>
-        <a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview">
-        {{ watchlist.name }}</a> by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a> &#9829; {{ watchlist.num_likes }}
-    </p>
+    {% include 'project/watchlist_preview.html' with watchlist=watchlist only %}
     {% empty %}
     <p>No public watchlists contain this item yet.</p>
     {% endfor %}
