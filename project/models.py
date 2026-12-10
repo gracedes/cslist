@@ -206,6 +206,9 @@ class Like(models.Model):
         """ string representation of a like """
         return f'profile: {self.profile.username} | watchlist: {self.watchlist.name}'
 
+    class Meta: 
+        unique_together = ('profile', 'watchlist') 
+
 class Comment(models.Model):
     """ a comment on a watchlist """
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE)

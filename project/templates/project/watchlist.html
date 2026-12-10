@@ -15,7 +15,22 @@
         <span class="list-badge public">Public</span>
         {% endif %}
     </p>
-    <p>by @{{ watchlist.profile.username }} on {{ watchlist.timestamp|date:"M j, Y" }}</p>
+    <p>by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
+       on {{ watchlist.timestamp|date:"M j, Y" }}</p>
+
+    
+    {% if current_profile %}
+    <form method="post" action="{% url 'toggle_like' watchlist.pk %}"
+          class="like-form">
+        {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page_obj.number }}">
+        <button type="submit"
+                class="like-btn {% if has_liked %}liked{% endif %}">
+            {% if has_liked %}&#9829;{% else %}&#9825;{% endif %}
+            {{ watchlist.get_num_likes }}
+        </button>
+    </form>
+    {% endif %}
 
     {% if is_owner %}
     <!-- the edit button reveals the form below it -->
@@ -63,6 +78,31 @@
     {% include 'project/list_item.html' %}
     {% empty %}
     <p>No items in this watchlist yet.</p>
+    {% endfor %}
+</div>
+
+<!-- comments: any logged-in user with a profile -->
+<div id="comments">
+    <h3>Comments</h3>
+    {% if current_profile %}
+    <form method="post" action="{% url 'post_comment' watchlist.pk %}" class="comment-form">
+        {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page_obj.number }}">
+        <textarea name="text" rows="3" placeholder="Leave a comment..."
+                  required></textarea>
+        <button type="submit">Post comment</button>
+    </form>
+    {% endif %}
+    {% for comment in comments %}
+    <div class="comment">
+        <p class="comment-meta">
+            <a href="{% url 'profile' comment.profile.pk %}">@{{ comment.profile.username }}</a>
+            on {{ comment.timestamp|date:"M j, Y, H:i" }}
+        </p>
+        <p class="comment-text">{{ comment.text }}</p>
+    </div>
+    {% empty %}
+    <p>No comments yet.</p>
     {% endfor %}
 </div>
 

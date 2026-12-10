@@ -19,6 +19,8 @@ urlpatterns = [
     path('watchlist/<int:pk>/item/<int:item_pk>/remove/', views.remove_item, name='remove_item'),
     path('watchlist/<int:pk>/edit/', views.EditWatchlistView.as_view(), name='edit_watchlist'),
     path('watchlist/<int:pk>/delete/', views.DeleteWatchlistView.as_view(), name='delete_watchlist'),
+    path('watchlist/<int:pk>/like/', views.toggle_like, name='toggle_like'),
+    path('watchlist/<int:pk>/comment/', views.post_comment, name='post_comment'),
     # search
     path('search/', views.SearchView.as_view(), name='search'),
     # profile detail + creation

@@ -43,6 +43,13 @@ class WatchlistView(ListView):
         context['is_owner'] = is_owner
         if is_owner:
             context['edit_form'] = EditWatchlistForm(instance=watchlist)
+        # likes and comments:
+        context['comments'] = watchlist.get_comments().order_by('timestamp')
+        context['has_liked'] = (self.request.user.is_authenticated
+            and Like.objects.filter(watchlist=watchlist,
+                                    profile__user=self.request.user).exists())
+        context['current_profile'] = (self.request.user.project_profile.first()
+            if self.request.user.is_authenticated else None)
         return context
 
 class ProfileView(DetailView):
@@ -299,6 +306,40 @@ def remove_item(request, pk, item_pk):
         Watchlist.objects.filter(profile__user=request.user), pk=pk)
     item = get_object_or_404(Item, pk=item_pk)
     watchlist.remove_item(item)
+    page = request.POST.get('page', '')
+    location = reverse('watchlist', kwargs={'pk': pk})
+    if page.isdigit():
+        location += '?page=' + page
+    return redirect(location)
+
+@login_required
+def toggle_like(request, pk):
+    """ toggle the current user's like on a watchlist, then redirect back """
+    watchlist = get_object_or_404(Watchlist, pk=pk)
+    profile = request.user.project_profile.first()
+    if profile is None:
+        return redirect('watchlist', pk=pk)
+    like = Like.objects.filter(profile=profile, watchlist=watchlist).first()
+    if like:
+        like.delete()
+    else:
+        Like.objects.create(profile=profile, watchlist=watchlist)
+    page = request.POST.get('page', '')
+    location = reverse('watchlist', kwargs={'pk': pk})
+    if page.isdigit():
+        location += '?page=' + page
+    return redirect(location)
+
+@login_required
+def post_comment(request, pk):
+    """ add a comment to a watchlist, then redirect back """
+    watchlist = get_object_or_404(Watchlist, pk=pk)
+    profile = request.user.project_profile.first()
+    if profile is None:
+        return redirect('watchlist', pk=pk)
+    text = request.POST.get('text', '').strip()
+    if text:
+        Comment.objects.create(profile=profile, watchlist=watchlist, text=text)
     page = request.POST.get('page', '')
     location = reverse('watchlist', kwargs={'pk': pk})
     if page.isdigit():
