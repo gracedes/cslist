@@ -3,6 +3,9 @@
 <!-- Description: template for a row in a watchlist: name, 10 prices, mini graph -->
 
 <div class="list-item">
+    {% if item.get_image_url %}
+    <img src="{{ item.get_image_url }}" alt="{{ item }}" class="item-thumbnail">
+    {% endif %}
     <a class="item-name" href="{% url 'item' item.pk %}">{{ item }}</a>
 
     {% with table=item.get_price_table %}

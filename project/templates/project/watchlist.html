@@ -17,8 +17,6 @@
     </p>
     <p>by <a href="{% url 'profile' watchlist.profile.pk %}">@{{ watchlist.profile.username }}</a>
        on {{ watchlist.timestamp|date:"M j, Y" }}</p>
-
-    
     {% if current_profile %}
     <form method="post" action="{% url 'toggle_like' watchlist.pk %}"
           class="like-form">
@@ -71,6 +69,7 @@
     <input type="hidden" name="item" id="add-item-pk">
     <input type="hidden" name="page" value="{{ page_obj.number }}">
 </form>
+{% endif %}
 
 <!-- the items, one list_item.html per item -->
 <div id="items">
@@ -110,6 +109,7 @@
     [{% for item in items %}{{ item.pk }}{% if not forloop.last %},{% endif %}{% endfor %}]
 </script>
 
+{% if is_owner %}
 <script>
 // toggle the edit form when the button is clicked
 document.getElementById('edit-watchlist-toggle').addEventListener('click', function () {

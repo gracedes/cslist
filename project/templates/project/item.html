@@ -7,10 +7,12 @@
 {% block content %}
 <!-- item header -->
 <div id="item-header">
-    <h2>{{ item.subtype }} | {{ item.name }}</h2>
-    <p>
-        {% if item.stattrak %}(StatTrak){% endif %}
-    </p>
+    <div id="item-header-text">
+        <h2>{{ item.subtype }} | {{ item.name }}</h2>
+    </div>
+    {% if item.get_image_url %}
+    <img src="{{ item.get_image_url }}" alt="{{ item }}" class="item-image">
+    {% endif %}
 </div>
 
 <!-- 5 conditions x 2 variants grid of prices -->
