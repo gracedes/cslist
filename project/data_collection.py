@@ -14,7 +14,7 @@ from .constants import *
 try:
     import httpx
     def get(url, headers=None, **kw):
-        return get(url, headers=headers, **kw)
+        return httpx.get(url, headers=headers, **kw)
 except ModuleNotFoundError:
     import requests
     def get(url, headers=None, **kw):
