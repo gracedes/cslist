@@ -77,14 +77,24 @@ class Item(models.Model):
         return [normal_price, special_price]
 
     def get_mini_price_graph_html(self):
-        """ return a plotly price-history graph for the top available
-            condition non-special variant, as an HTML fragment.
-            The y-axis is pinned to the data range with padding, so
-            small price movements are visible instead of looking flat. """
-        condition = ItemVariant.objects.filter(item=self, variant='').order_by('-condition').values_list('condition', flat=True).first()
-        if condition is None:
-            return ''
-        prices = list(PriceEntry.objects.filter(item_variant__item=self, item_variant__condition=condition, item_variant__variant='').order_by('timestamp'))
+        """ return a plotly price-history graph for this item's best
+            available variant: the highest-condition variant with any
+            recorded prices. Gloves and other atypical items may store
+            their base series somewhere other than variant='', so we
+            scan variants in order instead of assuming that layout.
+            The y-axis is pinned to the data range with padding, the
+            x-axis is padded so endpoints aren't clipped, and the line
+            is colored by net movement. """
+        prices = []
+        series_label = 'Price history'
+        flat_color = PLOTLY_ACCENT
+        for row in ItemVariant.objects.filter(item=self).order_by('-condition', 'variant'):
+            candidate = list(PriceEntry.objects.filter(item_variant=row).order_by('timestamp'))
+            if candidate:
+                prices = candidate
+                series_label = row.variant or INT_TO_CONDITION.get(row.condition, series_label)
+                flat_color = CONDITION_COLORS.get(row.condition, PLOTLY_ACCENT)
+                break
         if not prices:
             return ''
         values = [p.price for p in prices]
@@ -99,10 +109,6 @@ class Item(models.Model):
         else:
             pad = (high - low) * 0.12
         yrange = [low - pad, high + pad]
-        
-        # trend color: green when the net move of the visible line is
-        # up (latest price vs the first), red when down, and the
-        # neutral condition hue for no net change or a single price
         if len(values) >= 2:
             delta = values[-1] - values[0]
             if delta > 0:
@@ -110,18 +116,18 @@ class Item(models.Model):
             elif delta < 0:
                 color = DOWN_COLOR
             else:
-                color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
+                color = flat_color
         else:
-            color = CONDITION_COLORS.get(condition, PLOTLY_ACCENT)
-
+            color = flat_color
+        fill_color = _hex_to_rgba(color, 0.14)  # soft area glow under the line
         fig = go.Figure(go.Scatter(
-            x=[p.timestamp for p in prices],
-            y=[p.price for p in prices],
+            x=xs,
+            y=values,
             mode='lines',
-            name=INT_TO_CONDITION[condition],
+            name=series_label,
             line=dict(color=color, width=1.8),
             fill='tozeroy',
-            fillcolor=_hex_to_rgba(color, 0.14),  # soft area glow under the line
+            fillcolor=fill_color,
             hovertemplate='$%{y:,.2f}<extra></extra>',
         ))
         fig.update_layout(
