@@ -26,7 +26,7 @@ class Item(models.Model):
         """
         image_variant = ItemVariant.objects.filter(
             item=self, variant='', image_url__gt='').order_by('-condition').first()
-        return image_variant.image_url if image_variant else ''
+        return image_variant.image_url if image_variant else 'https://p.kagi.com/proxy/No_Image_Available.jpg?c=9cn5Kxse4yD05EJkf6QML9dK4clUbdQ9Oq4d5gDoyHD2gI7u-C-WhJZ-uv4V1A8HUhtf-iy015_5Ris0Cz3fJQsbGGwHdqAjC209cXKwD40dwR1R3Qmr--BX3sg_IHDgCE1wBKIY_huFbp4RcfvK5gMiyWKKdSwh1CkFrEzwFEu1NJIxWugMyIyQAa12QklwzLCmrXIQyG-YswTrU9gmcg%3D%3D'
     
     def get_variants(self):
         """ get variants of this item from the ItemVariant table """

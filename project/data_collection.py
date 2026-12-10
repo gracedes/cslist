@@ -14,6 +14,7 @@ from .constants import *
 def fetch_data(pop_items: bool = False, 
                overwrite_items: bool = False,
                fetch_images: bool = False,
+               pop_images: bool = False,
                fetch_item_prices: bool = False,
                fetch_sticker_prices: bool = False,
                pop_prices: bool = False):
@@ -27,6 +28,8 @@ def fetch_data(pop_items: bool = False,
 
     if fetch_images:
         fetch_image_data()
+    if pop_images:
+        populate_image_table()
 
     if fetch_item_prices:
         # re-fetch the price data for all items and save to json
