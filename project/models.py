@@ -19,7 +19,14 @@ class Item(models.Model):
         """ return a string representation of an Item """
         return (f'{self.subtype} | ' if self.subtype != '' else f'{self.item_type} | ') + f'{self.name}'
 
-    # TODO: image urls for Items
+    def get_image_url(self):
+        """ 
+        return the preview image url for this Item, preferring the
+        highest condition normal variant
+        """
+        image_variant = ItemVariant.objects.filter(
+            item=self, variant='', image_url__gt='').order_by('-condition').first()
+        return image_variant.image_url if image_variant else ''
     
     def get_variants(self):
         """ get variants of this item from the ItemVariant table """
@@ -55,19 +62,19 @@ class Item(models.Model):
     
     def get_price_table(self):
         """ return the latest price for each condition, for normal and special variants """
-        variant = self.get_possible_variant()
-        normal = []
-        special = []
-        if not variant:
-            return [normal, special]
-        for i in range(5):
-            normal.append(PriceEntry.objects.filter(
-                item_variant__item=self, item_variant__condition=i,
-                item_variant__variant='').order_by('-timestamp').first())
-            special.append(PriceEntry.objects.filter(
-                item_variant__item=self, item_variant__condition=i,
-                item_variant__variant=variant).order_by('-timestamp').first())
-        return [normal, special]
+        normal_price = [PriceEntry.objects.filter(
+            item_variant__item=self, item_variant__condition=i,
+            item_variant__variant='').order_by('-timestamp').first()
+            for i in range(5)]
+        if not self.get_possible_variant():
+            return [normal_price, []]
+        special_price = [PriceEntry.objects.filter(
+            item_variant__item=self, item_variant__condition=i,
+            item_variant__variant=self.get_possible_variant()).order_by(
+            '-timestamp').first()
+            for i in range(5)]
+        return [normal_price, special_price]
+
 
     def get_mini_price_graph_html(self):
         """ return a plotly price-history graph for the top available

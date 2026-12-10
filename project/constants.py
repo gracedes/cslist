@@ -18,3 +18,6 @@ ITEM_LIST_PATH = 'data/steam-market-ids/data/CS2/item_names.json'
 API_BASE_URL = 'https://api.skinstrack.com/v2'
 
 WANTED_TYPES = ('weapon', 'knife', 'gloves')
+
+IMAGE_HASH_URL = 'https://raw.githubusercontent.com/pricempire/cs2-images-hash/main/images.json'
+IMAGE_CDN_BASE = 'https://community.cloudflare.steamstatic.com/economy/image/'

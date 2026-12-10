@@ -13,6 +13,7 @@ from .constants import *
 
 def fetch_data(pop_items: bool = False, 
                overwrite_items: bool = False,
+               fetch_images: bool = False,
                fetch_item_prices: bool = False,
                fetch_sticker_prices: bool = False,
                pop_prices: bool = False):
@@ -23,6 +24,9 @@ def fetch_data(pop_items: bool = False,
     if pop_items:
         # repopulate the item tables from the list of items
         populate_item_table(overwrite=overwrite_items)
+
+    if fetch_images:
+        fetch_image_data()
 
     if fetch_item_prices:
         # re-fetch the price data for all items and save to json
@@ -98,6 +102,37 @@ def populate_price_table():
                 print(f'updated price entry for {item_variant} at timestamp={timestamp}')
             else:
                 print(f'could not find item_variant for market hash name: {market_hash_name}')
+
+def fetch_image_data():
+    """
+    fetch the pricempire image hash json and save it to a local file
+    """
+    response = httpx.get(IMAGE_HASH_URL, follow_redirects=True)
+    if response.status_code != 200:
+        print(f'Error: could not fetch image hash json from {IMAGE_HASH_URL}')
+    else:
+        with open(__file__.replace('data_collection.py', 'data/images.json'), 'w') as file:
+            file.write(response.text)
+
+def populate_image_table():
+    """
+    populate the image_url field of each ItemVariant from the local image hash json
+    """
+    file = __file__.replace('data_collection.py', 'data/images.json')
+    images = json.loads(open(file).read())
+
+    updated, missing = 0, []
+    for variant in ItemVariant.objects.all():
+        hash_value = images.get(variant.market_hash_name)
+        if hash_value:
+            variant.image_url = f'{IMAGE_CDN_BASE}{hash_value}'
+            variant.save(update_fields=['image_url'])
+            updated += 1
+        else:
+            missing.append(variant.market_hash_name)
+    print(f'updated image urls for {updated} variants')
+    for name in missing:
+        print(f'image hash not found for: {name}')
 
 def fetch_price_data(item_type: str):
     """ 
