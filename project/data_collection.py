@@ -165,10 +165,13 @@ def parse_market_hash_name(full_string: str):
     # get variant:
     variant = ''
     rest = full_string
+    starred = rest.startswith('★ ')     # knives and gloves are prefixed with '★ '
+    if starred:
+        rest = rest[2:]                 # trim star and space
     for v in VARIANTS:
-        if full_string.startswith(v):       # if name has a variant:
-            variant = v                     # set variant
-            rest = full_string[len(v)+1:]   # trim variant and space
+        if rest.startswith(v):          # if name has a variant:
+            variant = v                 # set variant
+            rest = rest[len(v)+1:]      # trim variant and space
             break
 
     # get condition:
@@ -178,26 +181,75 @@ def parse_market_hash_name(full_string: str):
             condition = CONDITION_TO_INT[c]  # set condition
             rest = rest[:-(len(c)+3)]        # trim condition and parentheses
             break
-    
+
     # get type and subtype:
     # TODO: fix vanilla knife handling and agents
     type_string, sep, name = rest.partition(' | ')
     if not type_string or not sep or not name:
         return None  # this item is not a weapon skin; it will be supported later
 
-    if type_string.startswith('★'):
+    if starred:
         item_type = 'gloves' if 'Gloves' in type_string else 'knife'
     elif condition is None:
         return None
     else:
         item_type = 'weapon'
-    
-    subtype = type_string.lstrip('★').strip()  # remove the star and whitespace
 
     return {
         'name': name,
         'item_type': item_type,
-        'subtype': subtype,
+        'subtype': type_string,
         'variant': variant,
         'condition': condition
     }
+
+def migrate_stattrak_knives():
+    """ merge StatTrak knife items made by the old parser (whose subtype
+        carried the prefix) into their normal counterpart, preserving
+        price history and watchlist rows """
+    with transaction.atomic():
+        merged = 0
+        for orphan in Item.objects.filter(subtype__startswith='StatTrak™ '):
+            target = Item.objects.filter(
+                item_type=orphan.item_type,
+                subtype=orphan.subtype.removeprefix('StatTrak™ ')).first()
+            if target is None:
+                print(f'no counterpart found for {orphan}')
+                continue
+            # watchlist memberships: keep one row per (watchlist, target)
+            for relation in ListItemRelation.objects.filter(item=orphan):
+                if ListItemRelation.objects.filter(
+                        watchlist=relation.watchlist,
+                        item=target).exists():
+                    relation.delete()     # duplicate membership
+                else:
+                    relation.item = target
+                    relation.save(update_fields=['item'])
+            for variant in ItemVariant.objects.filter(item=orphan):
+                # 1. does some other row already claim this exact name?
+                twin = ItemVariant.objects.exclude(item=orphan).filter(
+                    market_hash_name=variant.market_hash_name).first()
+                # 2. does the target already have a twin for this position?
+                if twin is None:
+                    twin = ItemVariant.objects.filter(
+                        item=target, variant='StatTrak™',
+                        condition=variant.condition).first()
+                if twin is None:
+                    # 3. no twin anywhere: repoint this row in place.
+                    # its pk, market_hash_name, and PriceEntry rows are
+                    # all preserved, and no new row is inserted, so the
+                    # unique constraint on market_hash_name cannot fire.
+                    variant.item = target
+                    variant.variant = 'StatTrak™'
+                    variant.save(update_fields=['item', 'variant'])
+                else:
+                    # a real twin exists: merge the price history into it
+                    PriceEntry.objects.filter(item_variant=variant).update(
+                        item_variant=twin)
+                    if not twin.image_url and variant.image_url:
+                        twin.image_url = variant.image_url
+                        twin.save(update_fields=['image_url'])
+                    variant.delete()
+            orphan.delete()
+            merged += 1
+        print(f'merged {merged} StatTrak knife items')
