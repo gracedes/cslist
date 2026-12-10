@@ -4,22 +4,12 @@
 # and parsing market data
 
 import json
+import httpx
 
 from django.db import transaction
 from django.conf import settings
 from .models import *
 from .constants import *
-
-# httpx fallback for cs-webapps compatibility while still keeping httpx for my own machine
-try:
-    import httpx
-    def get(url, headers=None, **kw):
-        return httpx.get(url, headers=headers, **kw)
-except ModuleNotFoundError:
-    import requests
-    def get(url, headers=None, **kw):
-        return requests.get(url, headers=headers, **kw)
-
 
 def fetch_data(pop_items: bool = False, 
                overwrite_items: bool = False,
@@ -120,7 +110,7 @@ def fetch_image_data():
     """
     fetch the pricempire image hash json and save it to a local file
     """
-    response = get(IMAGE_HASH_URL, follow_redirects=True)
+    response = httpx.get(IMAGE_HASH_URL, follow_redirects=True)
     if response.status_code != 200:
         print(f'Error: could not fetch image hash json from {IMAGE_HASH_URL}')
     else:
@@ -152,7 +142,7 @@ def fetch_price_data(item_type: str):
     get the latest price data for all {item_type} and save as a json 
     API supports item_types 'items' and 'stickers'
     """
-    response = get(f'{API_BASE_URL}/free/{item_type}',
+    response = httpx.get(f'{API_BASE_URL}/free/{item_type}',
                          headers={'X-API-KEY': settings.SKINSTRACK_API_KEY})
 
     if response.status_code != 200:
