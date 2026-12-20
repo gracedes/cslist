@@ -1,3 +1,3 @@
 [submodule "data/steam-market-ids"]
 	path = data/steam-market-ids
-	url = https://github.com/somespecialone/steam-market-ids.git
+	url = git@github.com:somespecialone/steam-market-ids.git
