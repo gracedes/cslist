@@ -57,5 +57,5 @@ htmlcov/
 .coverage.*
 
 # local data files:
-voter_analytics/data/newton_voters.csv
-sample_user.txt
+data/images.json
+data/item_prices.json
