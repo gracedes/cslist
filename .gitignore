@@ -57,5 +57,6 @@ htmlcov/
 .coverage.*
 
 # local data files:
+media
 data/images.json
 data/item_prices.json
