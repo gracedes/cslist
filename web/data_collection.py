@@ -40,7 +40,7 @@ def fetch_data(pop_items: bool = False,
 
 def populate_item_table(overwrite: bool = False):
     """ populate the Item table with items from the item list """
-    file = __file__.replace('data_collection.py', ITEM_LIST_PATH)
+    file = __file__.replace('web/data_collection.py', ITEM_LIST_PATH)
     all_items = json.loads(open(file).read())
 
     if overwrite:
