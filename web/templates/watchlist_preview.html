@@ -1,0 +1,17 @@
+<a href="{% url 'watchlist' watchlist.pk %}" class="watchlist-preview-card">
+    {% with images=watchlist.get_preview_images %}
+    {% if images|length >= 4 %}
+    <div class="watchlist-cover-grid">
+        {% for url in images %}
+        <img src="{{ url }}" alt="" class="cover-cell">
+        {% endfor %}
+    </div>
+    {% elif images %}
+    <img src="{{ images.0 }}" alt="" class="watchlist-cover-single">
+    {% else %}
+    <div class="watchlist-cover-empty"></div>
+    {% endif %}
+    <p class="watchlist-preview-name">{{ watchlist.name }}</p>
+    <p class="watchlist-preview-owner">by {{ watchlist.profile.username }}</p>
+    {% endwith %}
+</a>

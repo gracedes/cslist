@@ -1,0 +1,45 @@
+<div class="list-item">
+    {% if item.get_image_url %}
+    <img src="{{ item.get_image_url }}" alt="{{ item }}" class="item-thumbnail">
+    {% endif %}
+    <a class="item-name" href="{% url 'item' item.pk %}" title="{{ item }}">{{ item }}</a>
+
+    {% with table=item.get_price_table %}
+    {% with normal=table.0 special=table.1 variant=item.get_possible_variant %}
+
+    <!-- mini price-history graph of the top available condition -->
+    {% if item.get_mini_price_graph_html %}
+    <div class="price-graph">{{ item.get_mini_price_graph_html|safe }}</div>
+    {% endif %}
+
+    <!-- 2-row price strip: row 1 normal, row 2 special variant.
+         columns left to right: BS | WW | FT | MW | FN
+         (condition ints 0, 1, 2, 3, 4) -->
+    <div class="price-strip
+        {% if variant %}{% if 'stattrak' in variant|lower %}has-stattrak{% else %}has-souvenir{% endif %}{% endif %}">
+        <!-- normal row -->
+        <span class="price-cell" title="Battle-Scarred">{% if normal.0 %}{{ normal.0.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Well-Worn">{% if normal.1 %}{{ normal.1.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Field-Tested">{% if normal.2 %}{{ normal.2.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Minimal Wear">{% if normal.3 %}{{ normal.3.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell" title="Factory New">{% if normal.4 %}{{ normal.4.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <!-- special row -->
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Battle-Scarred">{% if special.0 %}{{ special.0.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Well-Worn">{% if special.1 %}{{ special.1.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Field-Tested">{% if special.2 %}{{ special.2.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Minimal Wear">{% if special.3 %}{{ special.3.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+        <span class="price-cell price-special" title="{% if variant %}{{ variant }} {% endif %}Factory New">{% if special.4 %}{{ special.4.price|floatformat:2 }}{% else %}<span class="price-dash">—</span>{% endif %}</span>
+    </div>
+    {% endwith %}
+    {% endwith %}
+
+    {% if is_owner %}
+    <form method="post" action="{% url 'remove_item' watchlist.pk item.pk %}"
+          onsubmit="return confirm('Remove this item from the list?');">
+        {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page_obj.number }}">
+        <button type="submit" class="remove-item-btn"
+                title="Remove from list">&times;</button>
+    </form>
+    {% endif %}
+</div>

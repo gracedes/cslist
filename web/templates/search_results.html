@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Search results for "{{ query }}"</h1>
+
+<h2>Items</h2>
+<div id="items">
+    {% for item in items %}
+    {% include 'list_item.html' %}
+    {% empty %}
+    <p class="empty-state">No items found.</p>
+    {% endfor %}
+</div>
+
+<h2>Watchlists</h2>
+<div id="watchlists" class="card-grid">
+    {% for watchlist in watchlists %}
+    {% include 'watchlist_preview.html' with watchlist=watchlist only %}
+    {% empty %}
+    <p class="empty-state">No public watchlists found.</p>
+    {% endfor %}
+</div>
+{% endblock %}
