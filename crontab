@@ -1,0 +1,1 @@
+0 4 * * * root /app/fetch_daily.sh >> /var/log/fetch.log 2>&1

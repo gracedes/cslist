@@ -28,7 +28,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'insecure-dev-fallback-key')
 DEBUG = True
 
 #TODO resolve later
-ALLOWED_HOSTS = ['cs-webapps.bu.edu', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 # API keys:
 load_dotenv()

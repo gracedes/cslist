@@ -1,0 +1,26 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - TZ=America/New_York
+      - SKINSTRACK_API_KEY=${SKINSTRACK_API_KEY}
+      - ALLOWED_HOSTS=*,127.0.0.1
+    volumes:
+      - cslist_db:/app/db.sqlite3
+    restart: unless-stopped
+
+  scheduler:
+    build: .
+    entrypoint: ["/app/scheduler.sh"]
+    environment:
+      - TZ=America/New_York
+      - SKINSTRACK_API_KEY=${SKINSTRACK_API_KEY}
+      - ALLOWED_HOSTS=localhost
+    volumes:
+      - cslist_db:/app/db.sqlite3
+    restart: unless-stopped
+
+volumes:
+  cslist_db:
